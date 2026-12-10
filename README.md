@@ -117,9 +117,9 @@ Every error has the shape `{"error": {"code": "...", "message": "...", "details"
 ## How it works
 
 ```
-"Dallas, TX" ──► 1. resolve locally (Census Gazetteer table)  ─┐  0 calls; addresses: 1 geocoder call
-"Chicago, IL" ─►                                               │
-                 2. route: openrouteservice driving-hgv ◄──────┘  1 call, cached 24 h
+"Dallas, TX" â”€â”€â–º 1. resolve locally (Census Gazetteer table)  â”€â”  0 calls; addresses: 1 geocoder call
+"Chicago, IL" â”€â–º                                               â”‚
+                 2. route: openrouteservice driving-hgv â—„â”€â”€â”€â”€â”€â”€â”˜  1 call, cached 24 h
                  3. PostGIS: stations within 10 mi of the route + their mile along it (1 query)
                  4. optimizer (pure Python): cheapest purchases, then drop stops saving < $5
                  5. store the plan (UUID) and return JSON + map_url
@@ -193,6 +193,9 @@ docker compose run --rm web pytest      # 1,338 test cases, ~10 s
 docker compose run --rm web ruff check . && docker compose run --rm web ruff format --check .
 ```
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same lint, Django checks,
+migration check and tests on every push, inside the same Docker image and PostGIS database.
+
 Tests use the same PostGIS database engine and never call external APIs (in-memory fakes and an
 `httpx` mock transport). They include hand-computed optimizer cases, a cross-check of the
 optimizer against an exact search on 400 random instances (at 1 and 10 mpg, without the 1-mile
@@ -242,7 +245,7 @@ Each decision has a short record in [docs/adr](docs/adr/README.md):
 * Place coordinates: U.S. Census Bureau, 2025 Gazetteer Files (U.S. government work).
 * Routing and geocoding: [openrouteservice](https://openrouteservice.org/) by HeiGIT, based on
   OpenStreetMap data.
-* Map tiles and data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+* Map tiles and data: Â© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
   available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
 * Map library: [Leaflet](https://leafletjs.com/) 1.9.4.
 

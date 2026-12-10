@@ -1,0 +1,39 @@
+# Runs the same commands as local development, inside the same Docker image and PostGIS
+# database, so CI cannot drift from what the README tells reviewers to run.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker compose build web
+
+      # The checkout belongs to the runner user, not to the image's non-root user, so the
+      # bind-mounted source is read as root in CI.
+      - name: Lint and format
+        run: docker compose run --rm --no-deps --user root web sh -c "ruff check . && ruff format --check ."
+
+      - name: Django checks and migrations
+        run: >
+          docker compose run --rm --user root web sh -c
+          "python manage.py check --fail-level ERROR && python manage.py makemigrations --check --dry-run"
+
+      - name: Tests
+        run: docker compose run --rm --user root web pytest -p no:cacheprovider
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
