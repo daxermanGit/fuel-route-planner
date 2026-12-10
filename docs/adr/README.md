@@ -14,3 +14,4 @@ amends the old one.
 | [0006](0006-next-cheaper-station-refuelling.md) | "Next cheaper station" refuelling algorithm with partial fills | accepted, amended by 0008 |
 | [0007](0007-service-layer-persisted-plans-and-error-contract.md) | Service layer, persisted trip plans and a single JSON error contract | accepted |
 | [0008](0008-minimum-saving-per-stop.md) | Drop fuel stops that save less than $5 (amends ADR 0006) | accepted |
+| [0009](0009-free-deployment-render-and-neon.md) | Free demo deployment: Render web service + Neon PostgreSQL/PostGIS | accepted |

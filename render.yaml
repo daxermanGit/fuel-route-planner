@@ -1,0 +1,18 @@
+# Render Blueprint: free web service built from the Dockerfile. The database is an external
+# free PostgreSQL with PostGIS (e.g. Neon); paste its connection string as DATABASE_URL.
+services:
+  - type: web
+    name: fuel-route-planner
+    runtime: docker
+    plan: free
+    region: virginia # close to Neon's AWS us-east-1
+    healthCheckPath: /healthz/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Neon direct (non-pooled) connection string, with ?sslmode=require
+      - key: ORS_API_KEY
+        sync: false

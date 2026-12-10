@@ -12,13 +12,17 @@ RUN apt-get update \
 
 WORKDIR /app
 
-ARG REQUIREMENTS=requirements/local.txt
+# Production by default (Render builds this file as is); compose.yaml passes
+# requirements/local.txt and runs scripts/start-dev.sh for development.
+ARG REQUIREMENTS=requirements/production.txt
 COPY requirements/ requirements/
 RUN pip install -r ${REQUIREMENTS}
 
-RUN useradd --create-home --uid 1000 app
+RUN useradd --create-home --uid 1000 app \
+    && mkdir -p /app/staticfiles \
+    && chown app:app /app /app/staticfiles
 COPY --chown=app:app . .
 USER app
 
 EXPOSE 8000
-CMD ["sh", "scripts/start-dev.sh"]
+CMD ["sh", "scripts/start-prod.sh"]
