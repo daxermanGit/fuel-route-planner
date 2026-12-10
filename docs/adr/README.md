@@ -8,3 +8,5 @@ old one.
 |---|---|---|
 | [0001](0001-django-6-1-and-drf.md) | Django 6.1 and Django REST Framework on Python 3.14 | accepted |
 | [0002](0002-geodjango-postgis-in-docker.md) | GeoDjango with PostGIS, run in Docker Compose | accepted |
+| 0003 | Routing provider, one call per request, route cache | planned |
+| [0004](0004-station-locations-from-census-gazetteer.md) | Locate fuel stations at U.S. Census Gazetteer city points, bundled as CSV | accepted |
