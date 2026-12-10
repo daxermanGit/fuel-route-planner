@@ -1,7 +1,7 @@
 {
-  "id": "e6234e96-5370-4de8-ba86-624d85798c62",
-  "created_at": "2026-12-10T02:16:19.010560+00:00",
-  "map_url": "http://localhost:8000/plans/e6234e96-5370-4de8-ba86-624d85798c62/map/",
+  "id": "439696a2-5f2a-4559-aea2-3cf397d055c1",
+  "created_at": "2026-12-10T02:29:32.318862+00:00",
+  "map_url": "http://localhost:8000/plans/439696a2-5f2a-4559-aea2-3cf397d055c1/map/",
   "start": {
     "query": "Dallas, TX",
     "label": "Dallas, TX",
@@ -2049,25 +2049,25 @@
     "corridor_miles": 10.0,
     "min_saving_per_stop": 5.0,
     "total_fuel_cost": "Money spent on fuel bought during the trip.",
-    "minimum_possible_fuel_cost": "Exact cost minimum. total_fuel_cost exceeds it by at most min_saving_per_stop for each stop avoided.",
+    "minimum_possible_fuel_cost": "Cost minimum (after keeping only the cheapest of stations within 1 mile of each other). total_fuel_cost exceeds it by less than min_saving_per_stop for each stop avoided.",
     "estimated_trip_fuel_cost": "total_fuel_cost plus the net use of the starting tank, valued at the average price paid on this trip (or the median price along the route if nothing is bought).",
     "station_prices": "Median of the provided price rows for each station.",
     "station_positions": "City-level coordinates; see location_precision per stop."
   },
   "meta": {
     "external_api_calls": {
-      "routing": 0,
+      "routing": 1,
       "geocoding": 0
     },
-    "route_from_cache": true,
+    "route_from_cache": false,
     "candidate_stations": 189,
     "timings_ms": {
-      "resolve_locations": 11.0,
-      "routing": 4.4,
-      "station_search": 114.5,
-      "optimization": 0.8,
+      "resolve_locations": 14.2,
+      "routing": 264.6,
+      "station_search": 113.0,
+      "optimization": 0.9,
       "presentation": 0.7,
-      "total": 131.4
+      "total": 393.5
     }
   }
 }

@@ -50,8 +50,8 @@ Response `201 Created` (excerpt; full example in
 
 ```json
 {
-  "id": "e6234e96-5370-4de8-ba86-624d85798c62",
-  "map_url": "http://localhost:8000/plans/e6234e96-5370-4de8-ba86-624d85798c62/map/",
+  "id": "439696a2-5f2a-4559-aea2-3cf397d055c1",
+  "map_url": "http://localhost:8000/plans/439696a2-5f2a-4559-aea2-3cf397d055c1/map/",
   "start": {"query": "Dallas, TX", "label": "Dallas, TX", "latitude": 32.793333, "longitude": -96.766513, "resolved_by": "gazetteer"},
   "finish": {"query": "Chicago, IL", "label": "Chicago, IL", "latitude": 41.837045, "longitude": -87.684939, "resolved_by": "gazetteer"},
   "route": {"distance_miles": 921.9, "duration_hours": 18.1, "geometry": {"type": "LineString", "coordinates": [[-96.76642, 32.79325], "..."]}},
@@ -75,16 +75,15 @@ Response `201 Created` (excerpt; full example in
   },
   "assumptions": {"vehicle_range_miles": 500.0, "vehicle_miles_per_gallon": 10.0, "corridor_miles": 10.0, "min_saving_per_stop": 5.0, "...": "..."},
   "meta": {
-    "external_api_calls": {"routing": 0, "geocoding": 0},
-    "route_from_cache": true,
+    "external_api_calls": {"routing": 1, "geocoding": 0},
+    "route_from_cache": false,
     "candidate_stations": 189,
-    "timings_ms": {"resolve_locations": 11.0, "routing": 4.4, "station_search": 114.5, "optimization": 0.8, "presentation": 0.7, "total": 131.4}
+    "timings_ms": {"resolve_locations": 14.2, "routing": 264.6, "station_search": 113.0, "optimization": 0.9, "presentation": 0.7, "total": 393.5}
   }
 }
 ```
 
-This example was a repeated trip (route served from the cache, no external call); the first
-request for a pair shows `"routing": 1`.
+Repeating the same trip serves the route from the cache: `"routing": 0`, `"route_from_cache": true`.
 
 * `total_fuel_cost` is the money spent on fuel during the trip (the requirement). The truck leaves
   with a full tank by default, so a trip under 500 miles costs $0;
@@ -184,6 +183,8 @@ geometry preparation for a 15,844-point route from ~120 ms to ~11 ms.
   (the Dallas-Chicago example keeps a 0.28-gallon stop because no single station can replace it).
 * Free openrouteservice plan: 2,000 routes per day, 40 per minute. No authentication or rate
   limiting on this API.
+* Production deployment is out of scope: the image runs Django's development server;
+  `config/settings/production.py` and the pinned gunicorn only sketch the hardening.
 
 ## Running the tests
 
