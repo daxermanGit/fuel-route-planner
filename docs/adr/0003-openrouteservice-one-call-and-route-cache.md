@@ -59,7 +59,7 @@ took 97 ms.
   fakes and never reach the network.
 * Bad, because the free quota (40 directions per minute) caps throughput without a paid or
   self-hosted openrouteservice; the cache softens this for repeated trips.
-* Bad, because the least recently used routes are culled beyond 500 cache entries.
+* Bad, because beyond 500 entries Django culls a third of the cache (expired entries first, then by key order, not by recency).
 * Bad, because raw coordinates are only checked against the contiguous-US bounding box, which
   also contains slivers of Canada and Mexico.
 * Neutral, the database cache needs `createcachetable`, which the container entrypoint runs.
