@@ -33,7 +33,9 @@ Chosen option: "one PostGIS query with EPSG:5070 line locating", because it give
 corridor distances and sub-2-mile positions in a single, fast query
 (`fuel_planner/stations/selectors.py`, `stations_near_route`):
 
-1. The route is projected to EPSG:5070 and simplified with a 100 m tolerance.
+1. The route is simplified once per request (core.geo.simplify_route): built from WKB, thinned in
+   degrees with half the tolerance, projected to EPSG:5070 and simplified with a 100 m tolerance
+   (maximum deviation ~150 m). The same simplified line is returned to clients for drawing.
 2. `location__dwithin=(route, D(mi=10))` on the `geography` column keeps stations within
    10 miles, measured in metres on the spheroid.
 3. `LineLocatePoint` returns each station's fraction (0-1) along the projected route. It does not
@@ -62,7 +64,8 @@ absorbing city-point errors and rejecting stations that need long detours.
 * Good, because corridor distances are real miles in every direction (tests cover a north-south
   route, an east-west offset at latitude 47, the corridor boundary, points behind the start and
   beyond the finish, and a wiggly 4,001-point route).
-* Good, because it is a single query of about 67 ms warm on the example route.
+* Good, because it is a single query: 67 ms warm in isolation on the example route; 50-250 ms
+  per request on the development server depending on route length (README, Performance).
 * Bad, because positions along the route can be off by about a mile; with no fuel reserve
   (ADR 0006) a planned leg close to 500 miles may be slightly longer in reality.
 * Bad, because the route geometry travels to the database with every request (about 48 KB of SQL
