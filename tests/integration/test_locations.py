@@ -76,7 +76,7 @@ def test_unknown_city_in_a_known_state_uses_the_geocoder():
 
 
 @pytest.mark.parametrize(
-    "text", ["Anchorage, AK", "Honolulu, Hawaii", "51.5, -0.12", "19.43, -99.13"]
+    "text", ["Anchorage, AK", "Honolulu, Hawaii", "Toronto, ON", "51.5, -0.12", "19.43, -99.13"]
 )
 def test_locations_outside_the_contiguous_us_are_rejected(text):
     with pytest.raises(LocationOutsideServiceAreaError):

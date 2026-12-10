@@ -56,3 +56,20 @@ def straight_route(
     )
     duration_seconds = distance_meters / _FAKE_SPEED_METERS_PER_SECOND
     return Route(coordinates, distance_meters=distance_meters, duration_seconds=duration_seconds)
+
+
+@dataclass
+class FakeOpenRouteService:
+    """Plays both ports, like the real openrouteservice client."""
+
+    router: FakeRouteProvider = field(default_factory=FakeRouteProvider)
+    geocoder: FakeGeocoder = field(default_factory=FakeGeocoder)
+
+    def route(self, start: Coordinate, finish: Coordinate) -> Route:
+        return self.router.route(start, finish)
+
+    def geocode(self, text: str) -> GeocodedPlace | None:
+        return self.geocoder.geocode(text)
+
+    def geocode_city(self, text: str) -> GeocodedPlace | None:
+        return self.geocoder.geocode_city(text)

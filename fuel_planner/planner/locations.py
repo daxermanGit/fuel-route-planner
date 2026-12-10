@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from fuel_planner.stations.normalization import normalize_state
+from fuel_planner.stations.normalization import CANADIAN_REGION_CODES, normalize_state
 from fuel_planner.stations.selectors import find_place
 
 from .domain.geo import Coordinate
@@ -83,6 +83,8 @@ def _from_coordinates(query: str) -> ResolvedLocation | None:
 
 def _from_gazetteer(query: str) -> ResolvedLocation | None:
     city, separator, state_text = _USA_SUFFIX.sub("", query).rpartition(",")
+    if separator and state_text.strip().upper() in CANADIAN_REGION_CODES:
+        raise _outside_service_area(query)
     state = normalize_state(state_text) if separator else None
     if not city.strip() or state is None:
         return None

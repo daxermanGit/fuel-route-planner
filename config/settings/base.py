@@ -89,6 +89,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "UNAUTHENTICATED_USER": None,
+    "EXCEPTION_HANDLER": "fuel_planner.planner.api.exceptions.exception_handler",
 }
 
 # --- External services ----------------------------------------------------------------------
@@ -104,7 +105,13 @@ FUEL_PLANNER = {
     "VEHICLE_MILES_PER_GALLON": 10.0,
     # Stations are placed at city centroids; the corridor absorbs that position error.
     "CORRIDOR_MILES": 10.0,
+    # Stations closer than this along the route count as one stop (cheapest one).
+    "MERGE_STATIONS_WITHIN_MILES": 1.0,
+    # A stop must save at least this many dollars to be kept (0 = exact cost minimum).
+    "MIN_SAVING_PER_STOP_DOLLARS": 5.0,
     "ROUTE_CACHE_SECONDS": 60 * 60 * 24,
+    # Tolerance used to lighten the route geometry returned to clients.
+    "DISPLAY_SIMPLIFY_METERS": 100.0,
 }
 
 LOGGING = {

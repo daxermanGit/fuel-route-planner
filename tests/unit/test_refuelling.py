@@ -265,3 +265,72 @@ def test_random_instances_are_mostly_feasible():
     )
 
     assert feasible >= 200
+
+
+# --- Dropping low-value stops ------------------------------------------------------------
+
+# A full tank passes A (.80) at mile 20: the exact optimum tops up 2 gal there (saving .20
+# versus buying everything at B), so it makes two stops.
+LOW_VALUE_STOP = [station(1, 20, 2.80), station(2, 400, 2.90)]
+
+
+def test_exact_optimum_keeps_a_stop_that_saves_cents():
+    plan = plan_refuelling(LOW_VALUE_STOP, trip_miles=800, vehicle=TRUCK)
+
+    assert purchases_of(plan) == [(1, 2), (2, 28)]
+    assert plan.total_cost == pytest.approx(86.80)
+    assert plan.minimum_possible_cost == pytest.approx(86.80)
+
+
+def test_drops_a_stop_that_saves_less_than_the_minimum_saving():
+    plan = plan_refuelling(LOW_VALUE_STOP, trip_miles=800, vehicle=TRUCK, min_saving_per_stop=1.0)
+
+    assert purchases_of(plan) == [(2, 30)]
+    assert plan.total_cost == pytest.approx(87.00)
+    assert plan.minimum_possible_cost == pytest.approx(86.80)
+
+
+def test_keeps_a_stop_that_saves_more_than_the_minimum_saving():
+    plan = plan_refuelling(LOW_VALUE_STOP, trip_miles=800, vehicle=TRUCK, min_saving_per_stop=0.1)
+
+    assert len(plan.purchases) == 2
+
+
+def test_never_drops_a_stop_needed_to_finish():
+    plan = plan_refuelling(
+        [station(1, 400, 3.0)], trip_miles=700, vehicle=TRUCK, min_saving_per_stop=1000
+    )
+
+    assert purchases_of(plan) == [(1, 20)]
+
+
+def test_rejects_a_negative_minimum_saving():
+    with pytest.raises(ValueError, match="min_saving_per_stop"):
+        plan_refuelling([], trip_miles=10, vehicle=TRUCK, min_saving_per_stop=-1)
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_dropping_stops_respects_the_cost_bound_on_random_instances(seed):
+    stations, trip_miles, tank_miles, starting_fuel = _random_instance(seed)
+    vehicle = Vehicle(range_miles=tank_miles, miles_per_gallon=1)
+    if math.isinf(_exact_minimum_cost(stations, trip_miles, tank_miles, starting_fuel)):
+        return
+    cheapest = plan_refuelling(stations, trip_miles, vehicle, starting_fuel)
+
+    plan = plan_refuelling(stations, trip_miles, vehicle, starting_fuel, min_saving_per_stop=3)
+
+    removed = len(cheapest.purchases) - len(plan.purchases)
+    assert removed >= 0
+    assert plan.total_cost <= cheapest.total_cost + 3 * removed + 1e-9
+    assert plan.minimum_possible_cost == pytest.approx(cheapest.total_cost)
+    assert_plan_is_drivable(plan)
+
+
+def test_station_next_to_the_start_counts_as_the_start_when_merging():
+    stations = [station(1, 0.4, 3.0)]
+
+    plan = plan_refuelling(
+        stations, trip_miles=300, vehicle=TRUCK, starting_fuel_gallons=0, merge_within_miles=1.0
+    )
+
+    assert purchases_of(plan) == [(1, 30)]

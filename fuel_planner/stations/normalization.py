@@ -18,6 +18,10 @@ US_STATE_NAMES: dict[str, str] = {
     "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
 }  # fmt: skip
 US_STATE_CODES = frozenset(US_STATE_NAMES)
+# Canadian provinces and territories (several appear in the source CSV); used to reject input.
+CANADIAN_REGION_CODES = frozenset(
+    {"AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"}
+)
 _STATE_CODE_BY_NAME = {name.lower(): code for code, name in US_STATE_NAMES.items()}
 
 # Word-level synonyms applied before building a key, so both spellings collapse to one form.
