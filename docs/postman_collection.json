@@ -1,12 +1,147 @@
 {
   "info": {
     "name": "Fuel Route Planner",
-    "description": "Requests for the Fuel Route Planner API. Run `docker compose up` first. The first request saves the plan id used by 'Get stored plan'.",
+    "description": "Requests for the Fuel Route Planner API. Run `docker compose up` first. The first request saves the plan id used by 'Get stored plan'. Open the Visualize tab of any response to see the route, fuel stops and costs on a map (presentation aid for the demo video only; not part of the API).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Postman Visualizer: open the \"Visualize\" tab of a response to see the trip on a map.",
+          "// Presentation aid only, added for the demo video: it renders the JSON the API already returns",
+          "// and is not part of the API (the API's own map is served at map_url).",
+          "// The template has no Handlebars expressions; the page reads the data with pm.getData().",
+          "let body = null;",
+          "try { body = pm.response.json(); } catch (e) { body = null; }",
+          "const isPlan = Boolean(body && body.route && Array.isArray(body.fuel_stops));",
+          "const isError = Boolean(body && body.error);",
+          "if (isPlan || isError) {",
+          "  const template = [",
+          "    '<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\">',",
+          "    '<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>',",
+          "    '<style>',",
+          "    '  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #111827; background: #f3f4f6; }',",
+          "    '  .wrap { padding: 14px; }',",
+          "    '  .title { font-size: 18px; font-weight: 700; margin: 0 0 2px; }',",
+          "    '  .sub { color: #6b7280; font-size: 13px; margin-bottom: 12px; }',",
+          "    '  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }',",
+          "    '  .kpi { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }',",
+          "    '  .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }',",
+          "    '  .kpi .value { font-size: 20px; font-weight: 700; margin-top: 2px; }',",
+          "    '  .kpi .hint { font-size: 11px; color: #6b7280; }',",
+          "    '  .kpi.money .value { color: #047857; }',",
+          "    '  .kpi.calls .value { color: #1d4ed8; }',",
+          "    '  #map { height: 430px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }',",
+          "    '  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden;',",
+          "    '          box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-top: 12px; font-size: 13px; }',",
+          "    '  th { text-align: left; background: #f9fafb; color: #6b7280; font-weight: 600; font-size: 11px;',",
+          "    '       text-transform: uppercase; letter-spacing: .04em; }',",
+          "    '  th, td { padding: 8px 10px; border-bottom: 1px solid #f3f4f6; }',",
+          "    '  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }',",
+          "    '  .badge { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%;',",
+          "    '           background: #dc2626; color: #fff; text-align: center; font-weight: 700; font-size: 12px; }',",
+          "    '  .pin { width: 24px; height: 24px; line-height: 24px; border-radius: 50%; border: 2px solid #fff;',",
+          "    '         color: #fff; text-align: center; font-weight: 700; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.45); }',",
+          "    '  .pin.stop { background: #dc2626; } .pin.start { background: #16a34a; } .pin.finish { background: #111827; }',",
+          "    '  .muted { color: #6b7280; font-size: 12px; }',",
+          "    '  .error { background: #fff; border-left: 6px solid #dc2626; border-radius: 10px; padding: 16px 18px;',",
+          "    '           box-shadow: 0 1px 3px rgba(0,0,0,.08); }',",
+          "    '  .error .status { color: #dc2626; font-weight: 700; font-size: 13px; }',",
+          "    '  .error .code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; margin: 4px 0; }',",
+          "    '  .error pre { background: #f9fafb; padding: 10px; border-radius: 6px; font-size: 12px; overflow: auto; }',",
+          "    '</style>',",
+          "    '<div class=\"wrap\" id=\"app\"></div>',",
+          "    '<script>',",
+          "    'pm.getData(function (err, data) {',",
+          "    '  var app = document.getElementById(\"app\");',",
+          "    '  if (err || !data || !data.body) { app.textContent = \"No data to visualize.\"; return; }',",
+          "    '  var esc = function (v) { return String(v).replace(/[&<>\"\\']/g, function (c) { return \"&#\" + c.charCodeAt(0) + \";\"; }); };',",
+          "    '  var money = function (v) { return \"$\" + Number(v).toFixed(2); };',",
+          "    '  var body = data.body;',",
+          "    '  if (body.error) {',",
+          "    '    app.innerHTML = \\'<div class=\"error\"><div class=\"status\">HTTP \\' + esc(data.status) + \\'</div>\\' +',",
+          "    '      \\'<div class=\"code\">\\' + esc(body.error.code) + \\'</div><div>\\' + esc(body.error.message) + \\'</div>\\' +',",
+          "    '      (body.error.details ? \\'<pre>\\' + esc(JSON.stringify(body.error.details, null, 2)) + \\'</pre>\\' : \\'\\') + \\'</div>\\';',",
+          "    '    return;',",
+          "    '  }',",
+          "    '  var s = body.summary, meta = body.meta || {}, calls = meta.external_api_calls || {};',",
+          "    '  var timings = meta.timings_ms || {};',",
+          "    '  var totalCalls = (calls.routing || 0) + (calls.geocoding || 0);',",
+          "    '  var kpi = function (cls, label, value, hint) {',",
+          "    '    return \\'<div class=\"kpi \\' + cls + \\'\"><div class=\"label\">\\' + label + \\'</div><div class=\"value\">\\' + value +',",
+          "    '      \\'</div><div class=\"hint\">\\' + (hint || \"&nbsp;\") + \\'</div></div>\\';',",
+          "    '  };',",
+          "    '  var html = \\'<div class=\"title\">\\' + esc(body.start.label) + \" &rarr; \" + esc(body.finish.label) + \\'</div>\\' +',",
+          "    '    \\'<div class=\"sub\">\\' + body.route.distance_miles + \" mi &middot; \" + body.route.duration_hours + \" h driving &middot; \" +',",
+          "    '    \"500 mi range, 10 mpg &middot; \" + (meta.candidate_stations != null ? meta.candidate_stations + \" stations in the corridor\" : \"\") + \\'</div>\\' +',",
+          "    '    \\'<div class=\"kpis\">\\' +',",
+          "    '    kpi(\"money\", \"Fuel cost\", money(s.total_fuel_cost), \"cost minimum \" + money(s.minimum_possible_fuel_cost)) +',",
+          "    '    kpi(\"\", \"Fuel stops\", s.stop_count, s.gallons_purchased + \" gal bought\") +',",
+          "    '    kpi(\"\", \"Fuel burned\", s.gallons_consumed + \" gal\", \"starting tank \" + s.starting_fuel_gallons + \" gal\") +',",
+          "    '    kpi(\"calls\", \"External API calls\", meta.external_api_calls ? totalCalls : \"-\",',",
+          "    '        meta.external_api_calls ? (meta.route_from_cache ? \"route served from cache\" : \"routing \" + calls.routing + \", geocoding \" + calls.geocoding) : \"stored plan, nothing recomputed\") +',",
+          "    '    kpi(\"\", \"Server time\", timings.total != null ? Math.round(timings.total) + \" ms\" : \"-\",',",
+          "    '        timings.optimization != null ? \"optimizer \" + timings.optimization + \" ms\" : \"\") +',",
+          "    '    \\'</div><div id=\"map\"></div>\\';',",
+          "    '  if (body.fuel_stops.length) {',",
+          "    '    html += \\'<table><tr><th>#</th><th>Station</th><th class=\"num\">Route mile</th><th class=\"num\">Off route</th>\\' +',",
+          "    '      \\'<th class=\"num\">Price/gal</th><th class=\"num\">Gallons</th><th class=\"num\">Cost</th></tr>\\';',",
+          "    '    body.fuel_stops.forEach(function (st) {',",
+          "    '      html += \\'<tr><td><span class=\"badge\">\\' + st.sequence + \\'</span></td><td><strong>\\' + esc(st.name) +',",
+          "    '        \\'</strong><br><span class=\"muted\">\\' + esc(st.city) + \", \" + esc(st.state) + \\'</span></td>\\' +',",
+          "    '        \\'<td class=\"num\">\\' + st.route_mile + \\'</td><td class=\"num\">\\' + st.distance_from_route_miles + \" mi</td>\" +',",
+          "    '        \\'<td class=\"num\">$\\' + st.price_per_gallon.toFixed(3) + \\'</td><td class=\"num\">\\' + st.gallons +',",
+          "    '        \\'</td><td class=\"num\"><strong>\\' + money(st.cost) + \\'</strong></td></tr>\\';',",
+          "    '    });',",
+          "    '    html += \\'<tr><td></td><td><strong>Total</strong></td><td></td><td></td><td></td><td class=\"num\">\\' +',",
+          "    '      s.gallons_purchased + \\'</td><td class=\"num\"><strong>\\' + money(s.total_fuel_cost) + \\'</strong></td></tr></table>\\';',",
+          "    '  } else {',",
+          "    '    html += \\'<p class=\"muted\">No fuel stop needed: the starting tank covers the whole trip.</p>\\';',",
+          "    '  }',",
+          "    '  app.innerHTML = html;',",
+          "    '  if (typeof L === \"undefined\") { document.getElementById(\"map\").textContent = \"Map library could not be loaded.\"; return; }',",
+          "    '  var map = L.map(\"map\");',",
+          "    '  var osm = L.tileLayer(\"https://tile.openstreetmap.org/\" + \"{z}/{x}/{y}.png\", { maxZoom: 19,',",
+          "    '    attribution: \"&copy; OpenStreetMap contributors | Route: openrouteservice\" }).addTo(map);',",
+          "    '  var tileErrors = 0;',",
+          "    '  osm.on(\"tileerror\", function () {',",
+          "    '    if (++tileErrors !== 3) return;',",
+          "    '    map.removeLayer(osm);',",
+          "    '    L.tileLayer(\"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/\" + \"{z}/{y}/{x}\", {',",
+          "    '      maxZoom: 19, attribution: \"Tiles &copy; Esri | Route: openrouteservice\" }).addTo(map);',",
+          "    '  });',",
+          "    '  var route = L.geoJSON(body.route.geometry, { style: { color: \"#2563eb\", weight: 5, opacity: .85 } }).addTo(map);',",
+          "    '  var pin = function (cls, text) { return L.divIcon({ className: \"\", html: \\'<div class=\"pin \\' + cls + \\'\">\\' + text + \"</div>\", iconSize: [28, 28], iconAnchor: [14, 14] }); };',",
+          "    '  L.marker([body.start.latitude, body.start.longitude], { icon: pin(\"start\", \"A\") }).bindPopup(\"<strong>Start</strong><br>\" + esc(body.start.label)).addTo(map);',",
+          "    '  L.marker([body.finish.latitude, body.finish.longitude], { icon: pin(\"finish\", \"B\") }).bindPopup(\"<strong>Finish</strong><br>\" + esc(body.finish.label)).addTo(map);',",
+          "    '  body.fuel_stops.forEach(function (st) {',",
+          "    '    L.marker([st.latitude, st.longitude], { icon: pin(\"stop\", st.sequence) }).bindPopup(',",
+          "    '      \"<strong>\" + st.sequence + \". \" + esc(st.name) + \"</strong><br>\" + esc(st.city) + \", \" + esc(st.state) +',",
+          "    '      \"<br>Mile \" + st.route_mile + \"<br>\" + st.gallons + \" gal &times; $\" + st.price_per_gallon.toFixed(3) +',",
+          "    '      \" = <strong>\" + money(st.cost) + \"</strong>\").addTo(map);',",
+          "    '  });',",
+          "    '  map.fitBounds(route.getBounds(), { padding: [24, 24] });',",
+          "    '});',",
+          "    '</script>'",
+          "  ].join('\\n');",
+          "  pm.visualizer.set(template, { body: body, status: pm.response.code });",
+          "}"
+        ]
+      }
+    }
+  ],
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8000" },
-    { "key": "planId", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "planId",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -28,80 +163,150 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\"\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\"\n}"
+        }
       }
     },
     {
       "name": "Plan: Los Angeles, CA -> New York, NY (coast to coast)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\"\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\"\n}"
+        }
       }
     },
     {
       "name": "Plan: exact cost minimum (min_saving_per_stop = 0)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\",\n  \"min_saving_per_stop\": 0\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\",\n  \"min_saving_per_stop\": 0\n}"
+        }
       }
     },
     {
       "name": "Plan: leaving with an empty tank",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\",\n  \"starting_fuel_gallons\": 0\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\",\n  \"starting_fuel_gallons\": 0\n}"
+        }
       }
     },
     {
       "name": "Plan: street address and coordinates",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"1600 Pennsylvania Ave NW, Washington, DC\",\n  \"finish\": \"39.7392, -104.9903\"\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"1600 Pennsylvania Ave NW, Washington, DC\",\n  \"finish\": \"39.7392, -104.9903\"\n}"
+        }
       }
     },
     {
       "name": "Plan: short trip (no stop needed)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Austin, TX\",\n  \"finish\": \"San Antonio, TX\"\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Austin, TX\",\n  \"finish\": \"San Antonio, TX\"\n}"
+        }
       }
     },
     {
       "name": "Get stored plan",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/plans/{{planId}}/" }
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/plans/{{planId}}/"
+      }
     },
     {
       "name": "Map of stored plan (open in a browser)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/plans/{{planId}}/map/" }
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/plans/{{planId}}/map/"
+      }
     },
     {
       "name": "Error: outside the contiguous US (400)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Anchorage, AK\",\n  \"finish\": \"Denver, CO\"\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Anchorage, AK\",\n  \"finish\": \"Denver, CO\"\n}"
+        }
       }
     },
     {
       "name": "Error: invalid starting fuel (400)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/v1/plans/",
-        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\",\n  \"starting_fuel_gallons\": 80\n}" }
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\",\n  \"starting_fuel_gallons\": 80\n}"
+        }
       }
     }
   ]

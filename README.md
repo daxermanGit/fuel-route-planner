@@ -27,7 +27,10 @@ curl -X POST http://localhost:8000/api/v1/plans/ \
 ```
 
 Open the `map_url` from the response in a browser. A Postman collection is in
-[docs/postman_collection.json](docs/postman_collection.json).
+[docs/postman_collection.json](docs/postman_collection.json); its **Visualize** tab shows any plan
+(route, fuel stops, costs, API calls and timings) or error directly in Postman. The Visualize view
+is only a presentation aid for the demo video: it renders the JSON the API already returns and is
+not part of the API.
 
 * Without `ORS_API_KEY` the server starts (with a `planner.W001` warning in the logs) but every
   plan request answers 503 `routing_not_configured`.
