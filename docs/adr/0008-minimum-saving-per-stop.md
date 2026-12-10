@@ -40,8 +40,8 @@ Measured on 2026-12-10 (full starting tank unless noted):
 | Trip | Exact minimum | With $5 rule |
 |---|---|---|
 | Dallas, TX -> Chicago, IL | 4 stops, $122.21 | 2 stops, $122.30 |
-| Los Angeles, CA -> New York, NY | 14 stops, $676.84 | 7 stops, $678.91 |
-| Seattle, WA -> Miami, FL (empty tank) | 12 stops, $1,030.46 | 9 stops, $1,035.18 |
+| Los Angeles, CA -> New York, NY | 14 stops, $676.84 | 5 stops, $683.81 |
+| Seattle, WA -> Miami, FL (empty tank) | 21 stops, $1,030.46 | 9 stops, $1,035.18 |
 
 ### Consequences
 
