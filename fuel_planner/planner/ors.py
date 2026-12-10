@@ -5,6 +5,7 @@ Uses the host introduced in November 2026 (`api.heigit.org`); the former
 `Authorization` header (no "Bearer" prefix).
 """
 
+import functools
 import logging
 from types import TracebackType
 from typing import Any, Self
@@ -31,7 +32,7 @@ _CITY_LAYERS = "locality,localadmin,borough,neighbourhood"
 # ORS error codes meaning "no route can be built for these inputs" (2004: distance limit,
 # 2009: route not found, 2010: point not found near a road).
 _ROUTE_NOT_FOUND_CODES = frozenset({2004, 2009, 2010})
-_MALFORMED = (KeyError, IndexError, TypeError, ValueError)
+_MALFORMED_PAYLOAD_ERRORS = (KeyError, IndexError, TypeError, ValueError)
 
 
 class OpenRouteServiceClient:
@@ -86,12 +87,14 @@ class OpenRouteServiceClient:
             coordinates = tuple(
                 (float(point[0]), float(point[1])) for point in feature["geometry"]["coordinates"]
             )
+            if len(coordinates) < 2:
+                raise ValueError("a route needs at least two coordinates")
             return Route(
                 coordinates=coordinates,
                 distance_meters=float(summary.get("distance", 0.0)),
                 duration_seconds=float(summary.get("duration", 0.0)),
             )
-        except _MALFORMED as error:
+        except _MALFORMED_PAYLOAD_ERRORS as error:
             raise RoutingUnavailableError("Unexpected directions response format.") from error
 
     def geocode(self, text: str) -> GeocodedPlace | None:
@@ -118,7 +121,7 @@ class OpenRouteServiceClient:
                 country_code=str(properties.get("country_a", "")),
                 region_code=str(properties.get("region_a", "")),
             )
-        except _MALFORMED as error:
+        except _MALFORMED_PAYLOAD_ERRORS as error:
             raise RoutingUnavailableError("Unexpected geocoding response format.") from error
 
     def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
@@ -146,13 +149,17 @@ def _error_for(response: httpx.Response) -> RoutingError:
     logger.warning(
         "openrouteservice error: status=%s code=%s %s", response.status_code, code, message
     )
-    if response.status_code == 401:
-        return RoutingConfigurationError("openrouteservice rejected the API key.")
-    if response.status_code in (403, 429):
+    status = response.status_code
+    # An invalid key answers 403 "Access to this API has been disallowed"; an exhausted daily
+    # quota answers 403 "Quota exceeded"; the per-minute limit answers 429 (checked 2026-12-10).
+    quota_exhausted = status == httpx.codes.FORBIDDEN and "quota" in message.lower()
+    if status == httpx.codes.TOO_MANY_REQUESTS or quota_exhausted:
         return RoutingQuotaExceededError("openrouteservice quota exceeded; try again later.")
+    if status in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
+        return RoutingConfigurationError("openrouteservice rejected the API key.")
     if code in _ROUTE_NOT_FOUND_CODES:
         return RouteNotFoundError(message or "No truck route found between these locations.")
-    return RoutingUnavailableError(f"openrouteservice error (HTTP {response.status_code}).")
+    return RoutingUnavailableError(f"openrouteservice error (HTTP {status}).")
 
 
 def _parse_error_body(response: httpx.Response) -> tuple[int | None, str]:
@@ -169,9 +176,15 @@ def _parse_error_body(response: httpx.Response) -> tuple[int | None, str]:
 
 
 def build_client() -> OpenRouteServiceClient:
-    """Create the client from Django settings (composition root for the adapter)."""
+    """Create a new client from Django settings; the caller owns it and should close it."""
     return OpenRouteServiceClient(
         api_key=settings.ORS_API_KEY,
         base_url=settings.ORS_BASE_URL,
         timeout_seconds=settings.ORS_TIMEOUT_SECONDS,
     )
+
+
+@functools.cache
+def shared_client() -> OpenRouteServiceClient:
+    """Process-wide client reused by API requests, so connections (TLS) are kept alive."""
+    return build_client()

@@ -6,10 +6,10 @@ requires-python = ">=3.14"
 license = "MIT"
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+# --ds wins over the DJANGO_SETTINGS_MODULE that Compose sets for the dev server.
+addopts = "-ra --strict-markers --ds=config.settings.test"
 
 [tool.ruff]
 line-length = 100

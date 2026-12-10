@@ -61,7 +61,8 @@ def test_route_sends_truck_request_with_raw_key_and_parses_geojson():
 @pytest.mark.parametrize(
     ("status", "body", "error"),
     [
-        (401, {"error": "Access to this API has been disallowed"}, RoutingConfigurationError),
+        (401, {"error": "Authorization field missing"}, RoutingConfigurationError),
+        (403, {"error": "Access to this API has been disallowed"}, RoutingConfigurationError),
         (403, {"error": "Quota exceeded"}, RoutingQuotaExceededError),
         (429, {"error": "Rate limit exceeded"}, RoutingQuotaExceededError),
         (404, {"error": {"code": 2010, "message": "Could not find point 0"}}, RouteNotFoundError),
@@ -98,6 +99,7 @@ def test_geocode_city_restricts_to_usa_and_settlements():
     seen = {}
 
     def handler(request):
+        seen["path"] = request.url.path
         seen["params"] = dict(request.url.params)
         return httpx.Response(
             200,
@@ -117,6 +119,7 @@ def test_geocode_city_restricts_to_usa_and_settlements():
 
     place = _client(handler).geocode_city("Dallas, TX")
 
+    assert seen["path"] == GEOCODE_PATH
     assert seen["params"]["boundary.country"] == "USA"
     assert "locality" in seen["params"]["layers"]
     assert place.region_code == "TX"
@@ -127,7 +130,6 @@ def test_geocode_returns_none_without_matches():
     client = _client(lambda request: httpx.Response(200, json={"features": []}))
 
     assert client.geocode("Atlantis") is None
-    assert GEOCODE_PATH == "/pelias/v1/search"
 
 
 def test_missing_api_key_is_a_configuration_error():

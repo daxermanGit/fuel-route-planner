@@ -64,6 +64,8 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "django_cache",
+        # A cross-country route is ~100-200 KB pickled; 500 entries keep the table under ~100 MB.
+        "OPTIONS": {"MAX_ENTRIES": 500},
     }
 }
 
