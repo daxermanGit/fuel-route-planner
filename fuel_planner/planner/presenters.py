@@ -4,13 +4,13 @@ from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from fuel_planner.core.geo import SimplifiedRoute
 from fuel_planner.core.units import SECONDS_PER_HOUR, meters_to_miles
 from fuel_planner.stations.selectors import CorridorStation
 
 from .config import PlannerConfig
 from .domain.geo import Route
 from .domain.refuelling import FuelPurchase, RefuellingPlan
-from .geometry import display_coordinates
 from .locations import ResolvedLocation
 
 _CENT = Decimal("0.01")
@@ -31,6 +31,7 @@ def trip_result(
     start: ResolvedLocation,
     finish: ResolvedLocation,
     route: Route,
+    simplified_route: SimplifiedRoute,
     plan: RefuellingPlan,
     corridor: Sequence[CorridorStation],
     reference_price: float | None,
@@ -54,9 +55,7 @@ def trip_result(
             "duration_hours": quantity(route.duration_seconds / SECONDS_PER_HOUR, 1),
             "geometry": {
                 "type": "LineString",
-                "coordinates": display_coordinates(
-                    route.coordinates, config.display_simplify_meters
-                ),
+                "coordinates": simplified_route.display_coordinates(),
             },
         },
         "fuel_stops": [
@@ -88,8 +87,9 @@ def trip_result(
                 "for each stop avoided."
             ),
             "estimated_trip_fuel_cost": (
-                "total_fuel_cost plus the net use of the starting tank, valued at the median "
-                "price of the stations along the route."
+                "total_fuel_cost plus the net use of the starting tank, valued at the average "
+                "price paid on this trip (or the median price along the route if nothing is "
+                "bought)."
             ),
             "station_prices": "Median of the provided price rows for each station.",
             "station_positions": "City-level coordinates; see location_precision per stop.",

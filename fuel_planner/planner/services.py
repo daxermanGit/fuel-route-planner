@@ -10,12 +10,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from fuel_planner.core.geo import simplify_route
 from fuel_planner.core.units import meters_to_miles
 from fuel_planner.stations.selectors import stations_near_route
 
 from . import presenters
 from .config import PlannerConfig
-from .domain.refuelling import StationOnRoute, plan_refuelling
+from .domain.refuelling import RefuellingPlan, StationOnRoute, plan_refuelling
 from .locations import LocationSource, ensure_different_places, resolve_location
 from .models import TripPlan
 from .ports import Geocoder, RouteProvider
@@ -73,7 +74,8 @@ def plan_trip(
     trip_miles = meters_to_miles(lookup.route.distance_meters)
 
     with stopwatch.measure("station_search"):
-        corridor = stations_near_route(lookup.route.coordinates, config.corridor_miles)
+        simplified = simplify_route(lookup.route.coordinates, config.route_simplify_meters)
+        corridor = stations_near_route(simplified, config.corridor_miles)
 
     effective_min_saving = (
         config.min_saving_per_stop if min_saving_per_stop is None else min_saving_per_stop
@@ -96,16 +98,13 @@ def plan_trip(
             min_saving_per_stop=effective_min_saving,
         )
 
-    reference_price = (
-        statistics.median(candidate.price_per_gallon for candidate in candidates)
-        if candidates
-        else None
-    )
+    reference_price = _reference_price(plan, candidates)
     with stopwatch.measure("presentation"):
         body = presenters.trip_result(
             start=start,
             finish=finish,
             route=lookup.route,
+            simplified_route=simplified,
             plan=plan,
             corridor=corridor,
             reference_price=reference_price,
@@ -127,3 +126,13 @@ def plan_trip(
         starting_fuel_gallons=plan.starting_fuel_gallons,
         result=body,
     )
+
+
+def _reference_price(plan: RefuellingPlan, candidates: list[StationOnRoute]) -> float | None:
+    """Price used to value the starting tank: the average paid on this trip, weighted by gallons,
+    or the median price along the route when nothing is bought; None without stations."""
+    if plan.gallons_purchased > 0:
+        return plan.total_cost / plan.gallons_purchased
+    if candidates:
+        return statistics.median(candidate.price_per_gallon for candidate in candidates)
+    return None

@@ -1,0 +1,108 @@
+{
+  "info": {
+    "name": "Fuel Route Planner",
+    "description": "Requests for the Fuel Route Planner API. Run `docker compose up` first. The first request saves the plan id used by 'Get stored plan'.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "planId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Plan: Dallas, TX -> Chicago, IL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('planId', body.id);",
+              "pm.test('at most one routing call', () => pm.expect(body.meta.external_api_calls.routing).to.be.at.most(1));",
+              "console.log('Map:', body.map_url);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\"\n}" }
+      }
+    },
+    {
+      "name": "Plan: Los Angeles, CA -> New York, NY (coast to coast)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\"\n}" }
+      }
+    },
+    {
+      "name": "Plan: exact cost minimum (min_saving_per_stop = 0)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\",\n  \"min_saving_per_stop\": 0\n}" }
+      }
+    },
+    {
+      "name": "Plan: leaving with an empty tank",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\",\n  \"starting_fuel_gallons\": 0\n}" }
+      }
+    },
+    {
+      "name": "Plan: street address and coordinates",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"1600 Pennsylvania Ave NW, Washington, DC\",\n  \"finish\": \"39.7392, -104.9903\"\n}" }
+      }
+    },
+    {
+      "name": "Plan: short trip (no stop needed)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Austin, TX\",\n  \"finish\": \"San Antonio, TX\"\n}" }
+      }
+    },
+    {
+      "name": "Get stored plan",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/plans/{{planId}}/" }
+    },
+    {
+      "name": "Map of stored plan (open in a browser)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/plans/{{planId}}/map/" }
+    },
+    {
+      "name": "Error: outside the contiguous US (400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Anchorage, AK\",\n  \"finish\": \"Denver, CO\"\n}" }
+      }
+    },
+    {
+      "name": "Error: invalid starting fuel (400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/plans/",
+        "body": { "mode": "raw", "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\",\n  \"starting_fuel_gallons\": 80\n}" }
+      }
+    }
+  ]
+}

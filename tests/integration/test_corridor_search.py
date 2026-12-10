@@ -5,11 +5,17 @@ from django.contrib.gis.geos import Point
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from fuel_planner.core.geo import simplify_route
 from fuel_planner.core.units import METERS_PER_MILE
 from fuel_planner.stations.models import FuelStation, LocationPrecision
-from fuel_planner.stations.selectors import stations_near_route
+from fuel_planner.stations.selectors import stations_near_route as _stations_near_route
 
 pytestmark = pytest.mark.django_db
+
+
+def stations_near_route(coordinates, corridor_miles):
+    return _stations_near_route(simplify_route(coordinates, 100), corridor_miles)
+
 
 MILES_PER_DEGREE_LATITUDE = 69.0
 

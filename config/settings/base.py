@@ -110,8 +110,8 @@ FUEL_PLANNER = {
     # A stop must save at least this many dollars to be kept (0 = exact cost minimum).
     "MIN_SAVING_PER_STOP_DOLLARS": 5.0,
     "ROUTE_CACHE_SECONDS": 60 * 60 * 24,
-    # Tolerance used to lighten the route geometry returned to clients.
-    "DISPLAY_SIMPLIFY_METERS": 100.0,
+    # Route simplification for the station query and the returned geometry (~1.5x max deviation).
+    "ROUTE_SIMPLIFY_METERS": 100.0,
 }
 
 LOGGING = {

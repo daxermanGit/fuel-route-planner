@@ -17,7 +17,7 @@ class PlannerConfig:
     merge_within_miles: float
     min_saving_per_stop: float
     route_cache_seconds: int
-    display_simplify_meters: float
+    route_simplify_meters: float
 
     @classmethod
     def from_settings(cls) -> Self:
@@ -32,5 +32,5 @@ class PlannerConfig:
             merge_within_miles=values["MERGE_STATIONS_WITHIN_MILES"],
             min_saving_per_stop=values["MIN_SAVING_PER_STOP_DOLLARS"],
             route_cache_seconds=values["ROUTE_CACHE_SECONDS"],
-            display_simplify_meters=values["DISPLAY_SIMPLIFY_METERS"],
+            route_simplify_meters=values["ROUTE_SIMPLIFY_METERS"],
         )

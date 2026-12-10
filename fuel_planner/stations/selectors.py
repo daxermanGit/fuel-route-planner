@@ -1,6 +1,5 @@
 """Read-only queries over stations and places used by the planner."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 
 from django.contrib.gis.db.models import GeometryField
@@ -8,14 +7,10 @@ from django.contrib.gis.db.models.functions import Distance, LineLocatePoint, Tr
 from django.contrib.gis.measure import D
 from django.db.models.functions import Cast
 
-from fuel_planner.core.geo import CONUS_ALBERS_SRID, WGS84_SRID, simplified_route
+from fuel_planner.core.geo import CONUS_ALBERS_SRID, WGS84_SRID, SimplifiedRoute
 
 from .models import FuelStation, Place
 from .normalization import city_key_candidates
-
-# Simplifying the route before the query keeps the SQL small; 100 m of deviation is negligible
-# next to the corridor width and to the city-level station positions.
-ROUTE_SIMPLIFY_TOLERANCE_METERS = 100
 
 
 @dataclass(frozen=True)
@@ -36,18 +31,14 @@ def find_place(city: str, state: str) -> Place | None:
     return next((places[key] for key in keys if key in places), None)
 
 
-def stations_near_route(
-    route_coordinates: Sequence[tuple[float, float]], corridor_miles: float
-) -> list[CorridorStation]:
+def stations_near_route(route: SimplifiedRoute, corridor_miles: float) -> list[CorridorStation]:
     """Return stations within `corridor_miles` of the route, ordered along it, in one query.
 
-    `route_coordinates` are (longitude, latitude) pairs. The corridor test runs on the
-    `geography` column (`ST_DWithin`, metres on the spheroid, GiST index); the position along the
-    route uses `ST_LineLocatePoint` on the route projected to EPSG:5070.
+    The corridor test runs on the `geography` column (`ST_DWithin`, metres on the spheroid, GiST
+    index); the position along the route uses `ST_LineLocatePoint` on the route projected to
+    EPSG:5070. Pass a simplified route (`core.geo.simplify_route`) to keep the SQL small.
     """
-    route_projected, route_geographic = simplified_route(
-        route_coordinates, ROUTE_SIMPLIFY_TOLERANCE_METERS
-    )
+    route_projected, route_geographic = route.projected, route.geographic
     location_projected = Transform(
         Cast("location", output_field=GeometryField(srid=WGS84_SRID)), CONUS_ALBERS_SRID
     )
