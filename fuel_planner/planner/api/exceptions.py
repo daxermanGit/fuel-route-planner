@@ -42,8 +42,6 @@ def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | Non
     """DRF exception handler: known domain errors first, then DRF's own errors re-shaped."""
     for exception_type, http_status, code in _ERROR_RESPONSES:
         if isinstance(exc, exception_type):
-            if http_status >= status.HTTP_500_INTERNAL_SERVER_ERROR:
-                logger.warning("Trip planning failed: %s", exc)
             return _error(http_status, code, str(exc), _details(exc))
 
     response = drf_exception_handler(exc, context)
@@ -51,10 +49,14 @@ def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | Non
         logger.exception("Unexpected error while handling %s", context.get("request"))
         return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "internal_error", "Internal error.")
     if response.status_code == status.HTTP_400_BAD_REQUEST:
-        return _error(response.status_code, "invalid_request", "Invalid request.", response.data)
-    # DRF converts Http404/PermissionDenied first; its ErrorDetail carries the code.
-    detail = response.data.get("detail", "") if isinstance(response.data, dict) else ""
-    return _error(response.status_code, getattr(detail, "code", "error"), str(detail))
+        error = _error(response.status_code, "invalid_request", "Invalid request.", response.data)
+    else:
+        # DRF converts Http404/PermissionDenied first; its ErrorDetail carries the code.
+        detail = response.data.get("detail", "") if isinstance(response.data, dict) else ""
+        error = _error(response.status_code, getattr(detail, "code", "error"), str(detail))
+    for header, value in response.headers.items():  # e.g. Retry-After, WWW-Authenticate
+        error.headers.setdefault(header, value)
+    return error
 
 
 def _details(exc: Exception) -> dict[str, Any] | None:

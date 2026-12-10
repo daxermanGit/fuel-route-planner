@@ -15,8 +15,9 @@ same argument holds with any starting level. `tests/unit/test_refuelling.py` cro
 result against an exact search on random instances.
 """
 
+import itertools
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 # Absorbs floating-point noise when comparing fuel levels expressed in miles of range.
@@ -78,9 +79,9 @@ class RefuellingPlan:
     trip_miles: float
     starting_fuel_gallons: float
     vehicle: Vehicle
-    # Cost of the exact cost-minimal plan; differs from `total_cost` only when low-value stops
-    # were dropped (see `plan_refuelling(min_saving_per_stop=...)`).
-    minimum_possible_cost: float | None = None
+    # Cost of the cost-minimal plan; differs from `total_cost` only when low-value stops were
+    # dropped (see `plan_refuelling(min_saving_per_stop=...)`).
+    minimum_possible_cost: float
 
     @property
     def gallons_purchased(self) -> float:
@@ -101,6 +102,13 @@ class RefuellingPlan:
     def ending_fuel_gallons(self) -> float:
         """Fuel left at the destination (starting + purchased - consumed; 0 after any purchase)."""
         return self.starting_fuel_gallons + self.gallons_purchased - self.gallons_consumed
+
+    @property
+    def average_price_paid(self) -> float | None:
+        """Gallon-weighted average price of the purchases, None when nothing is bought."""
+        if self.gallons_purchased <= 0:
+            return None
+        return self.total_cost / self.gallons_purchased
 
     def estimated_trip_cost(self, reference_price_per_gallon: float) -> float:
         """Cost of all fuel burned, valuing the net use of the starting tank at a reference price.
@@ -133,13 +141,18 @@ def plan_refuelling(
 ) -> RefuellingPlan:
     """Return the cheapest set of purchases to drive `trip_miles`.
 
-    `starting_fuel_gallons` defaults to a full tank. Stations closer than `merge_within_miles`
-    along the route are treated as one stop at the cheapest of them.
+    `starting_fuel_gallons` defaults to a full tank.
+
+    `merge_within_miles` keeps only the cheapest station of each group of stations closer than
+    that along the route (at its own position), so plans do not stop twice a few hundred yards
+    apart. If dropping the dearer neighbours makes the trip impossible, all stations are used.
+    When the tank holds less than `merge_within_miles` of fuel, stations that close to the start
+    are treated as being at the start: positions are city-level approximations, and otherwise a
+    truck leaving empty could never refuel.
 
     With `min_saving_per_stop` (dollars) above zero, stops that save less than that amount are
-    dropped: the result costs at most `min_saving_per_stop` more per removed stop than the
-    cost-minimal plan, whose cost is kept in `minimum_possible_cost`. With 0 the plan is the
-    exact minimum.
+    dropped: the result costs less than `min_saving_per_stop` more per removed stop than the
+    cost-minimal plan, whose cost is kept in `minimum_possible_cost`.
 
     Raises `NoReachableStationError` when the trip is impossible and `ValueError` for invalid
     inputs.
@@ -153,14 +166,17 @@ def plan_refuelling(
         raise ValueError("min_saving_per_stop must be a finite, non-negative amount.")
 
     stations = list(stations)
+    if starting_fuel * vehicle.miles_per_gallon < merge_within_miles:
+        stations = [
+            replace(s, route_mile=0.0) if 0 <= s.route_mile <= merge_within_miles else s
+            for s in stations
+        ]
     stops = _usable_stops(stations, trip_miles, merge_within_miles)
     try:
         cheapest = _cheapest_plan(stops, trip_miles, vehicle, starting_fuel)
     except NoReachableStationError:
         if merge_within_miles == 0:
             raise
-        # Merging shifts positions by up to `merge_within_miles`, which can break a stretch
-        # that is just within range; plan on the unmerged stations instead.
         stops = _usable_stops(stations, trip_miles, merge_within_miles=0.0)
         cheapest = _cheapest_plan(stops, trip_miles, vehicle, starting_fuel)
     if min_saving_per_stop == 0:
@@ -188,27 +204,30 @@ def _cheapest_plan(
             purchases.append(FuelPurchase(station=stop, gallons=gallons))
             fuel_miles = needed_miles
 
-    plan = RefuellingPlan(tuple(purchases), trip_miles, starting_fuel, vehicle)
-    return replace(plan, minimum_possible_cost=plan.total_cost)
+    return RefuellingPlan(
+        purchases=tuple(purchases),
+        trip_miles=trip_miles,
+        starting_fuel_gallons=starting_fuel,
+        vehicle=vehicle,
+        minimum_possible_cost=math.fsum(purchase.cost for purchase in purchases),
+    )
 
 
 def _drop_low_value_stops(
     cheapest: RefuellingPlan, stops: Sequence[StationOnRoute], min_saving_per_stop: float
 ) -> RefuellingPlan:
-    """Remove stops one at a time while each removal costs less than `min_saving_per_stop`.
+    """Remove stops while each removal costs less than `min_saving_per_stop` per stop saved.
 
-    Removing a stop also excludes the unused stations between its neighbouring stops, otherwise
-    the re-plan would often just pick the station next door. Each round keeps the removal with the
-    smallest extra cost per stop saved. Excluded stations are never re-added, so the loop ends
-    after at most as many rounds as the cheapest plan has stops.
+    Two kinds of move are tried every round: drop one stop together with the unused stations
+    between its neighbouring stops (otherwise the re-plan would often just pick the station next
+    door), and drop two consecutive stops so the re-plan can replace them with a single station
+    in between. The cheapest move per stop saved is applied. Excluded stations are never re-added
+    and every applied move saves at least one stop, so the loop ends.
     """
     current, excluded_ids = cheapest, frozenset[int]()
     while current.purchases:
         best: tuple[float, RefuellingPlan, frozenset[int]] | None = None
-        for index in range(len(current.purchases)):
-            trial_excluded = excluded_ids | _stations_skipped_by_removing(
-                index, current.purchases, stops, current.trip_miles
-            )
+        for trial_excluded in _candidate_exclusions(current, stops, excluded_ids):
             remaining = [stop for stop in stops if stop.station_id not in trial_excluded]
             try:
                 trial = _cheapest_plan(
@@ -230,52 +249,50 @@ def _drop_low_value_stops(
     return replace(current, minimum_possible_cost=cheapest.total_cost)
 
 
-def _stations_skipped_by_removing(
-    index: int,
-    purchases: Sequence[FuelPurchase],
-    stops: Sequence[StationOnRoute],
-    trip_miles: float,
-) -> frozenset[int]:
-    """Ids of the removed stop and of every station strictly between its neighbouring stops."""
-    previous_mile = purchases[index - 1].station.route_mile if index > 0 else -math.inf
-    next_mile = (
-        purchases[index + 1].station.route_mile if index + 1 < len(purchases) else trip_miles
-    )
+def _candidate_exclusions(
+    plan: RefuellingPlan, stops: Sequence[StationOnRoute], excluded_ids: frozenset[int]
+) -> Iterator[frozenset[int]]:
+    """Yield the station-id sets to exclude for each move tried by `_drop_low_value_stops`."""
+    purchases = plan.purchases
     used = {purchase.station.station_id for purchase in purchases}
-    skipped = {
-        stop.station_id
-        for stop in stops
-        if previous_mile < stop.route_mile < next_mile and stop.station_id not in used
-    }
-    return frozenset(skipped | {purchases[index].station.station_id})
+    for index, purchase in enumerate(purchases):
+        previous_mile = purchases[index - 1].station.route_mile if index > 0 else -math.inf
+        next_mile = (
+            purchases[index + 1].station.route_mile
+            if index + 1 < len(purchases)
+            else plan.trip_miles
+        )
+        between = {
+            stop.station_id
+            for stop in stops
+            if previous_mile < stop.route_mile < next_mile and stop.station_id not in used
+        }
+        yield excluded_ids | between | {purchase.station.station_id}
+    for first, second in itertools.pairwise(purchases):
+        yield excluded_ids | {first.station.station_id, second.station.station_id}
 
 
 def _usable_stops(
     stations: Iterable[StationOnRoute], trip_miles: float, merge_within_miles: float
 ) -> list[StationOnRoute]:
-    """Stations before the destination in route order, nearby ones merged.
+    """Stations before the destination in route order, keeping the cheapest of nearby groups.
 
-    A merged group keeps the identity and price of its cheapest station and the route mile of its
-    first one (positions shift by at most `merge_within_miles`; `plan_refuelling` falls back to
-    unmerged stations if that shift makes the trip impossible). Stations within that distance of
-    the start count as being at the start, so a truck leaving with an empty tank can refuel there.
+    A group starts at a station and covers the next `merge_within_miles`; only its cheapest
+    station is kept, at its own position. With 0, only stations at the very same mile are grouped.
     """
     ordered = sorted(
-        (
-            replace(s, route_mile=0.0) if s.route_mile <= merge_within_miles else s
-            for s in stations
-            if 0 <= s.route_mile < trip_miles
-        ),
+        (s for s in stations if 0 <= s.route_mile < trip_miles),
         key=lambda s: (s.route_mile, s.price_per_gallon, s.station_id),
     )
     stops: list[StationOnRoute] = []
+    group_start_mile = -math.inf
     for station in ordered:
-        group = stops[-1] if stops else None
-        if group is not None and station.route_mile - group.route_mile <= merge_within_miles:
-            if station.price_per_gallon < group.price_per_gallon:
-                stops[-1] = replace(station, route_mile=group.route_mile)
+        if station.route_mile - group_start_mile <= merge_within_miles:
+            if station.price_per_gallon < stops[-1].price_per_gallon:
+                stops[-1] = station
         else:
             stops.append(station)
+            group_start_mile = station.route_mile
     return stops
 
 

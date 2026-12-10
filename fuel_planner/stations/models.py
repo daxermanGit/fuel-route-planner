@@ -2,6 +2,8 @@
 
 from django.contrib.gis.db import models
 
+from fuel_planner.core.geo import WGS84_SRID
+
 from .normalization import US_STATE_CODES
 
 
@@ -32,7 +34,7 @@ class FuelStation(models.Model):
     )
     price_samples = models.PositiveSmallIntegerField(help_text="Source rows merged into this one.")
     # geography=True: distances and ST_DWithin are measured in metres on the spheroid.
-    location = models.PointField(geography=True, srid=4326)
+    location = models.PointField(geography=True, srid=WGS84_SRID)
     location_precision = models.CharField(max_length=20, choices=LocationPrecision.choices)
 
     class Meta:

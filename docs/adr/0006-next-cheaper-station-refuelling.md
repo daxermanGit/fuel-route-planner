@@ -33,11 +33,12 @@ otherwise buy just enough to finish if the destination is within range; otherwis
 Fuel in the tank at departure is equivalent to a free station behind the start, so the result
 holds for any starting level. Code: `fuel_planner/planner/domain/refuelling.py`, no Django imports.
 
-Stations closer than 1 route mile are merged into one stop (cheapest price, position of the
-first) so that the plan does not include stops a few hundred yards apart to save fractions of a
-cent; the plan is optimal for the merged set. If the shifted positions make a stretch longer
-than the range, the plan is recomputed without merging. ADR 0008 adds an optional rule that
-drops stops saving less than a configurable amount (default $5).
+Of stations closer than 1 route mile, only the cheapest is kept (at its own position), so the
+plan does not stop twice a few hundred yards apart to save fractions of a cent; the plan is
+optimal for the kept stations. If dropping the dearer neighbours makes the trip impossible, all
+stations are used. With less than 1 mile of fuel at departure, stations within 1 mile of the
+start count as being at the start (positions are city-level). ADR 0008 adds a rule, on by
+default, that drops stops saving less than a configurable amount ($5).
 
 Departure assumption: the truck starts with a full tank by default (`starting_fuel_gallons` is
 configurable from 0 to 50). `total_cost` is the money spent during the trip.
@@ -60,6 +61,7 @@ cross-check against an exact search over integer fuel levels on 400 random insta
   as `distance_from_route_miles`) is not added, and there is no safety reserve, so a planned leg
   can be exactly 500 miles.
 * Bad, because it optimises cost only; with strictly cheaper stations close together it may stop
-  more often than a "fewest stops" plan of similar cost (mitigated by the 1-mile merge).
+  more often than a "fewest stops" plan of similar cost (mitigated by the 1-mile rule and
+  ADR 0008).
 * Neutral, an impossible trip (a stretch longer than 500 miles without stations in the corridor)
   raises an error naming the gap, which the API turns into HTTP 422.

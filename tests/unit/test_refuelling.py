@@ -126,7 +126,7 @@ def test_without_merging_a_slightly_cheaper_neighbour_creates_a_tiny_stop():
     assert purchases_of(plan) == [(1, 0.05), (2, 29.95)]
 
 
-def test_merging_keeps_one_stop_with_the_cheapest_price_at_the_first_position():
+def test_merging_keeps_only_the_cheapest_of_nearby_stations():
     plan = plan_refuelling(
         NEIGHBOURS, trip_miles=300, vehicle=TRUCK, starting_fuel_gallons=0, merge_within_miles=1.0
     )
@@ -356,4 +356,15 @@ def test_merging_never_makes_a_feasible_trip_fail(seed):
 
     plan = plan_refuelling(stations, trip_miles, vehicle, starting_fuel, merge_within_miles=1.0)
 
+    assert_plan_is_drivable(plan)
+
+
+def test_merged_station_keeps_its_own_position_and_falls_back_when_out_of_reach():
+    # B is the cheapest of the group but sits at mile 500.3, beyond a full tank: keeping it at
+    # its real position makes the merged plan impossible, so A (499.5) must be used.
+    stations = [station(1, 499.5, 4.0), station(2, 500.3, 3.0)]
+
+    plan = plan_refuelling(stations, trip_miles=900, vehicle=TRUCK, merge_within_miles=1.0)
+
+    assert plan.purchases[0].station.station_id == 1
     assert_plan_is_drivable(plan)

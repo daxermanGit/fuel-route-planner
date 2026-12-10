@@ -31,7 +31,7 @@ services:
         source: .
         target: /app
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"  # DEBUG is on locally: do not expose it
     depends_on:
       db:
         condition: service_healthy

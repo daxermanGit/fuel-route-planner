@@ -1,3 +1,5 @@
+"""Routes: JSON API under /api/v1/ and the HTML map."""
+
 from django.urls import path
 
 from . import views

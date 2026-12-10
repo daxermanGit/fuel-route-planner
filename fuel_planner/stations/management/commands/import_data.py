@@ -9,6 +9,7 @@ from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
+from fuel_planner.core.geo import WGS84_SRID
 from fuel_planner.stations import files
 from fuel_planner.stations.models import FuelStation, LocationPrecision, Place
 from fuel_planner.stations.normalization import US_STATE_CODES
@@ -84,7 +85,7 @@ def _station_from_row(row: dict[str, str]) -> FuelStation:
         price_per_gallon_min=Decimal(row["price_per_gallon_min"]),
         price_per_gallon_max=Decimal(row["price_per_gallon_max"]),
         price_samples=int(row["price_samples"]),
-        location=Point(float(row["longitude"]), float(row["latitude"]), srid=4326),
+        location=Point(float(row["longitude"]), float(row["latitude"]), srid=WGS84_SRID),
         location_precision=precision,
     )
 

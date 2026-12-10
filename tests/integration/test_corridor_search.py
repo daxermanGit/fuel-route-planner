@@ -17,9 +17,6 @@ def stations_near_route(coordinates, corridor_miles):
     return _stations_near_route(simplify_route(coordinates, 100), corridor_miles)
 
 
-MILES_PER_DEGREE_LATITUDE = 69.0
-
-
 def make_station(
     opis_id: int, longitude: float, latitude: float, price: float = 3.0
 ) -> FuelStation:

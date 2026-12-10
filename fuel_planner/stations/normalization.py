@@ -19,8 +19,15 @@ US_STATE_NAMES: dict[str, str] = {
 }  # fmt: skip
 US_STATE_CODES = frozenset(US_STATE_NAMES)
 # Canadian provinces and territories (several appear in the source CSV); used to reject input.
-CANADIAN_REGION_CODES = frozenset(
-    {"AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"}
+CANADIAN_REGIONS: dict[str, str] = {
+    "AB": "Alberta", "BC": "British Columbia", "MB": "Manitoba", "NB": "New Brunswick",
+    "NL": "Newfoundland and Labrador", "NS": "Nova Scotia", "NT": "Northwest Territories",
+    "NU": "Nunavut", "ON": "Ontario", "PE": "Prince Edward Island", "QC": "Quebec",
+    "SK": "Saskatchewan", "YT": "Yukon",
+}  # fmt: skip
+_CANADIAN_REGION_KEYS = frozenset(
+    {code.lower() for code in CANADIAN_REGIONS}
+    | {name.lower() for name in CANADIAN_REGIONS.values()}
 )
 _STATE_CODE_BY_NAME = {name.lower(): code for code, name in US_STATE_NAMES.items()}
 
@@ -70,3 +77,8 @@ def normalize_state(value: str) -> str | None:
     if cleaned.upper() in US_STATE_CODES:
         return cleaned.upper()
     return _STATE_CODE_BY_NAME.get(cleaned.lower())
+
+
+def is_canadian_region(value: str) -> bool:
+    """Return True for a Canadian province/territory code or name ("ON", "Ontario")."""
+    return value.strip().lower() in _CANADIAN_REGION_KEYS

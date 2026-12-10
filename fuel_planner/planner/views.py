@@ -11,4 +11,4 @@ from .models import TripPlan
 def trip_plan_map(request: HttpRequest, plan_id: UUID) -> HttpResponse:
     """Render the stored plan on a Leaflet map."""
     trip = get_object_or_404(TripPlan, pk=plan_id)
-    return render(request, "planner/trip_map.html", {"trip": trip, "result": trip.result})
+    return render(request, "planner/trip_map.html", {"result": trip.result})

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from fuel_planner.core.geo import COORDINATE_DECIMALS
-from fuel_planner.stations.normalization import CANADIAN_REGION_CODES, normalize_state
+from fuel_planner.stations.normalization import is_canadian_region, normalize_state
 from fuel_planner.stations.selectors import find_place
 
 from .domain.geo import Coordinate
@@ -88,7 +88,7 @@ def _from_coordinates(query: str) -> ResolvedLocation | None:
 
 def _from_gazetteer(query: str) -> ResolvedLocation | None:
     city, separator, state_text = _USA_SUFFIX.sub("", query).rpartition(",")
-    if separator and state_text.strip().upper() in CANADIAN_REGION_CODES:
+    if separator and is_canadian_region(state_text):
         raise _outside_service_area(query)
     state = normalize_state(state_text) if separator else None
     if not city.strip() or state is None:
@@ -128,7 +128,7 @@ def _inside_contiguous_us(coordinate: Coordinate) -> bool:
 
 
 def ensure_different_places(start: ResolvedLocation, finish: ResolvedLocation) -> None:
-    """Raise SameLocationError when both ends are within ~1 m of each other."""
+    """Raise `SameLocationError` when both ends round to the same 5-decimal coordinates (~1 m)."""
     if _rounded(start.coordinate) == _rounded(finish.coordinate):
         raise SameLocationError("Start and finish are the same place.")
 

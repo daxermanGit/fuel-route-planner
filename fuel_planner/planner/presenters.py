@@ -16,12 +16,12 @@ from .locations import ResolvedLocation
 _CENT = Decimal("0.01")
 
 
-def money(amount: float) -> float:
+def _money(amount: float) -> float:
     """Round a dollar amount to cents (half up) for display."""
     return float(Decimal(str(amount)).quantize(_CENT, rounding=ROUND_HALF_UP))
 
 
-def quantity(value: float, decimals: int = 2) -> float:
+def _quantity(value: float, decimals: int = 2) -> float:
     """Round miles or gallons for display; normalizes -0.0 to 0.0."""
     return round(value, decimals) + 0.0
 
@@ -39,20 +39,17 @@ def trip_result(
     min_saving_per_stop: float,
 ) -> dict[str, Any]:
     """Assemble the response body stored with the TripPlan (the caller adds `meta`)."""
-    trip_miles = meters_to_miles(route.distance_meters)
+    trip_miles = route.distance_miles
     stations_by_id = {item.station.opis_id: item for item in corridor}
-    minimum_cost = (
-        plan.total_cost if plan.minimum_possible_cost is None else plan.minimum_possible_cost
-    )
     estimated_cost = (
-        None if reference_price is None else money(plan.estimated_trip_cost(reference_price))
+        None if reference_price is None else _money(plan.estimated_trip_cost(reference_price))
     )
     return {
         "start": _location(start),
         "finish": _location(finish),
         "route": {
-            "distance_miles": quantity(trip_miles, 1),
-            "duration_hours": quantity(route.duration_seconds / SECONDS_PER_HOUR, 1),
+            "distance_miles": _quantity(trip_miles, 1),
+            "duration_hours": _quantity(route.duration_seconds / SECONDS_PER_HOUR, 1),
             "geometry": {
                 "type": "LineString",
                 "coordinates": simplified_route.display_coordinates(),
@@ -63,13 +60,13 @@ def trip_result(
             for index, purchase in enumerate(plan.purchases, start=1)
         ],
         "summary": {
-            "total_fuel_cost": money(plan.total_cost),
-            "minimum_possible_fuel_cost": money(minimum_cost),
-            "gallons_purchased": quantity(plan.gallons_purchased),
+            "total_fuel_cost": _money(plan.total_cost),
+            "minimum_possible_fuel_cost": _money(plan.minimum_possible_cost),
+            "gallons_purchased": _quantity(plan.gallons_purchased),
             "stop_count": len(plan.purchases),
-            "gallons_consumed": quantity(plan.gallons_consumed),
-            "starting_fuel_gallons": quantity(plan.starting_fuel_gallons),
-            "ending_fuel_gallons": quantity(plan.ending_fuel_gallons),
+            "gallons_consumed": _quantity(plan.gallons_consumed),
+            "starting_fuel_gallons": _quantity(plan.starting_fuel_gallons),
+            "ending_fuel_gallons": _quantity(plan.ending_fuel_gallons),
             "estimated_trip_fuel_cost": estimated_cost,
             "estimate_reference_price_per_gallon": (
                 None if reference_price is None else round(reference_price, 3)
@@ -83,8 +80,9 @@ def trip_result(
             "min_saving_per_stop": min_saving_per_stop,
             "total_fuel_cost": "Money spent on fuel bought during the trip.",
             "minimum_possible_fuel_cost": (
-                "Exact cost minimum. total_fuel_cost exceeds it by at most min_saving_per_stop "
-                "for each stop avoided."
+                "Cost minimum (after keeping only the cheapest of stations within 1 mile of each "
+                "other). total_fuel_cost exceeds it by less than min_saving_per_stop for each stop "
+                "avoided."
             ),
             "estimated_trip_fuel_cost": (
                 "total_fuel_cost plus the net use of the starting tank, valued at the average "
@@ -122,11 +120,11 @@ def _fuel_stop(
         "longitude": station.location.x,
         "location_precision": station.location_precision,
         # The station's own position (the optimizer may have merged it with a neighbour).
-        "route_mile": quantity(corridor_station.route_fraction * trip_miles, 1),
-        "distance_from_route_miles": quantity(
+        "route_mile": _quantity(corridor_station.route_fraction * trip_miles, 1),
+        "distance_from_route_miles": _quantity(
             meters_to_miles(corridor_station.distance_from_route_meters), 1
         ),
         "price_per_gallon": float(station.price_per_gallon),
-        "gallons": quantity(purchase.gallons),
-        "cost": money(purchase.cost),
+        "gallons": _quantity(purchase.gallons),
+        "cost": _money(purchase.cost),
     }

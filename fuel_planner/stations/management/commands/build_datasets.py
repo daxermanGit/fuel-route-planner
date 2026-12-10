@@ -22,7 +22,6 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from fuel_planner.planner.ors import build_client
 from fuel_planner.planner.ports import (
     Geocoder,
-    RouteNotFoundError,
     RoutingConfigurationError,
     RoutingQuotaExceededError,
     RoutingUnavailableError,
@@ -144,7 +143,7 @@ class Command(BaseCommand):
                 result = geocoder.geocode_city(city_and_state)
             except (RoutingConfigurationError, RoutingQuotaExceededError) as error:
                 raise CommandError(f"Geocoding stopped: {error}") from error
-            except (RouteNotFoundError, RoutingUnavailableError) as error:
+            except RoutingUnavailableError as error:
                 self.stderr.write(f"  {city_and_state}: {error}")
                 result = None
             if result is not None and result.region_code == state:

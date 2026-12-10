@@ -1,3 +1,5 @@
+"""Admin for stations (with a map widget) and places."""
+
 from django.contrib import admin
 from django.contrib.gis.admin import GISModelAdmin
 

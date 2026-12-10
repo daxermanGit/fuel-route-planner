@@ -58,6 +58,9 @@ TEMPLATES = [
 # --- Database and cache ---------------------------------------------------------------------
 
 DATABASES = {"default": env.db("DATABASE_URL", default="postgis://fuel:fuel@db:5432/fuel")}
+# Reuse connections between requests instead of reconnecting every time.
+DATABASES["default"]["CONN_MAX_AGE"] = 60
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 # Shared by every worker and survives restarts; avoids adding Redis (docs/adr/0003).
 CACHES = {

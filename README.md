@@ -12,7 +12,7 @@ of 8,151 truck-stop prices.
 
 ## Quick start
 
-Requirements: Docker with Compose, and a free openrouteservice API key
+Requirements: Docker with Compose v2.24 or newer, and a free openrouteservice API key
 ([sign up](https://account.heigit.org/signup)).
 
 ```bash
@@ -29,6 +29,12 @@ curl -X POST http://localhost:8000/api/v1/plans/ \
 Open the `map_url` from the response in a browser. A Postman collection is in
 [docs/postman_collection.json](docs/postman_collection.json).
 
+* Without `ORS_API_KEY` the server starts (with a `planner.W001` warning in the logs) but every
+  plan request answers 503 `routing_not_configured`.
+* The bundled station data is loaded only on the first start. To reset the database:
+  `docker compose down -v`.
+* The server listens on `127.0.0.1:8000` only, because local settings run with `DEBUG=True`.
+
 ## API
 
 ### `POST /api/v1/plans/`
@@ -37,7 +43,7 @@ Open the `map_url` from the response in a browser. A Postman collection is in
 |---|---|---|---|
 | `start`, `finish` | string | yes | `"City, ST"`, `"City, State"`, `"lat, lon"` or a street address |
 | `starting_fuel_gallons` | number | no | Fuel at departure, 0-50. Default: full tank (50) |
-| `min_saving_per_stop` | number | no | Dollars a stop must save to be kept. Default 5; `0` returns the exact cost minimum |
+| `min_saving_per_stop` | number | no | Dollars a stop must save to be kept, 0-1000. Default 5; `0` keeps every stop of the cost-minimal plan |
 
 Response `201 Created` (excerpt; full example in
 [docs/examples/dallas-chicago-response.json](docs/examples/dallas-chicago-response.json)):
@@ -93,7 +99,7 @@ request for a pair shows `"routing": 1`.
 |---|---|
 | `GET /api/v1/plans/<id>/` | The stored plan, without recomputing or calling any API |
 | `GET /plans/<id>/map/` | Leaflet map: route, start/finish and numbered fuel stops with prices |
-| `/admin/` | Stations on a map, places and stored plans (`python manage.py createsuperuser`) |
+| `/admin/` | Stations (map widget per station), places and stored plans; create a user with `docker compose exec web python manage.py createsuperuser` |
 
 ### Errors
 
@@ -102,10 +108,12 @@ Every error has the shape `{"error": {"code": "...", "message": "...", "details"
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `invalid_request` | Missing field, fuel outside 0-50, invalid `min_saving_per_stop` (`details` per field) |
-| 400 | `location_not_found`, `outside_service_area`, `same_location` | Unknown place, outside the contiguous US (e.g. Alaska, Toronto), start = finish |
+| 400 | `location_not_found`, `outside_service_area`, `same_location` | Unknown place, outside the contiguous US (e.g. `Anchorage, AK`, `Toronto, ON`), start = finish |
+| 404 | `not_found` | Unknown plan id |
 | 422 | `route_not_found`, `no_reachable_station` | No road route, or a stretch longer than 500 miles without stations (`details` has the gap) |
 | 502 | `routing_unavailable` | openrouteservice timed out or failed |
 | 503 | `routing_quota_exceeded`, `routing_not_configured` | Free quota used up, or missing/invalid API key |
+| 500 | `internal_error` | Unexpected error (details only in the server log) |
 
 ## How it works
 
@@ -118,9 +126,9 @@ Every error has the shape `{"error": {"code": "...", "message": "...", "details"
                  5. store the plan (UUID) and return JSON + map_url
 ```
 
-1. **Locations.** `"City, ST"` and `"lat, lon"` are resolved from a bundled table of 51,215 US places
-   (U.S. Census Gazetteer), so no geocoding call is needed. Other text goes to the openrouteservice
-   geocoder. Locations outside the contiguous US are rejected (the price list has no stations
+1. **Locations.** `"lat, lon"` is parsed directly; `"City, ST"` and `"City, State"` are looked up
+   in a bundled table of 51,215 US places (U.S. Census Gazetteer). Neither needs a call. Other
+   text goes to the openrouteservice geocoder. Locations outside the contiguous US are rejected (the price list has no stations
    elsewhere).
 2. **Route.** One call to openrouteservice (`driving-hgv` profile, truck restrictions). Routes are
    cached in the database for 24 hours.
@@ -129,8 +137,9 @@ Every error has the shape `{"error": {"code": "...", "message": "...", "details"
    each station's position along the route.
 4. **Optimizer.** At each station: if a cheaper station is reachable, buy just enough to get there;
    else if the destination is reachable, buy just enough to finish; else fill up. This greedy rule
-   is optimal for the model (path case of the gas station problem). A second step removes stops
-   that save less than `min_saving_per_stop` dollars, with the exact minimum still reported.
+   is optimal for the model (path case of the gas station problem). Of stations closer than
+   1 route mile, only the cheapest is considered. A second step removes stops that save less
+   than `min_saving_per_stop` dollars; the cost minimum is still reported.
 5. **Persistence.** The response is stored, so `GET` and the map never recompute or call the API.
 
 ### Station data
@@ -152,12 +161,12 @@ server-side `meta.timings_ms.total`:
 
 | Trip | Distance | Stations in corridor | First request | Repeated (cached route) |
 |---|---|---|---|---|
-| Portland, OR -> Salt Lake City, UT | 764 mi | 83 | 199 ms | 71 ms |
-| Denver, CO -> Atlanta, GA | 1,396 mi | 210 | 428 ms | 102 ms |
-| Phoenix, AZ -> Boston, MA | 2,661 mi | 460 | 420 ms | 219 ms |
+| Portland, OR -> Salt Lake City, UT | 764 mi | 83 | 355 ms | 23 ms |
+| Denver, CO -> Atlanta, GA | 1,396 mi | 210 | 205 ms | 59 ms |
+| Phoenix, AZ -> Boston, MA | 2,661 mi | 460 | 404 ms | 137 ms |
 
-The openrouteservice call is 125-375 ms of the first request; the PostGIS query 50-250 ms; the
-optimizer under 15 ms. Building the route line from WKB and thinning it before reprojection cut
+The openrouteservice call is 150-260 ms of the first request; the PostGIS query 15-135 ms; the
+optimizer under 15 ms. Persistent database connections (`CONN_MAX_AGE`) saved ~10 ms per request. Building the route line from WKB and thinning it before reprojection cut
 geometry preparation for a 15,844-point route from ~120 ms to ~11 ms.
 
 ## Assumptions and limitations
@@ -170,21 +179,23 @@ geometry preparation for a 15,844-point route from ~120 ms to ~11 ms.
 * **Prices** are the median of the provided rows for each station; real prices change daily.
 * **Contiguous US only**; raw coordinates are checked against a bounding box, which also contains
   small parts of Canada and Mexico.
-* **Stop consolidation is a heuristic** on top of the exact optimum: each removed stop costs less
-  than `min_saving_per_stop`, but the plan with the fewest stops in that budget is not guaranteed.
+* **Stop consolidation is a heuristic** on top of the cost minimum: each removed stop costs less
+  than `min_saving_per_stop`, but the plan with the fewest stops in that budget is not guaranteed
+  (the Dallas-Chicago example keeps a 0.28-gallon stop because no single station can replace it).
 * Free openrouteservice plan: 2,000 routes per day, 40 per minute. No authentication or rate
   limiting on this API.
 
 ## Running the tests
 
 ```bash
-docker compose run --rm web pytest      # 1,336 test cases, ~11 s
+docker compose run --rm web pytest      # 1,338 test cases, ~10 s
 docker compose run --rm web ruff check . && docker compose run --rm web ruff format --check .
 ```
 
 Tests use the same PostGIS database engine and never call external APIs (in-memory fakes and an
 `httpx` mock transport). They include hand-computed optimizer cases, a cross-check of the
-optimizer against an exact search on 400 random instances (at 1 and 10 mpg), corridor geometry
+optimizer against an exact search on 400 random instances (at 1 and 10 mpg, without the 1-mile
+merge; merged plans are checked separately for feasibility), corridor geometry
 tests (east-west distances at latitude 47, the corridor boundary, points behind the start), and
 end-to-end API tests for every error code.
 
