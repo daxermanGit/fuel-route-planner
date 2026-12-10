@@ -10,3 +10,6 @@ old one.
 | [0002](0002-geodjango-postgis-in-docker.md) | GeoDjango with PostGIS, run in Docker Compose | accepted |
 | 0003 | Routing provider, one call per request, route cache | planned |
 | [0004](0004-station-locations-from-census-gazetteer.md) | Locate fuel stations at U.S. Census Gazetteer city points, bundled as CSV | accepted |
+| 0005 | Corridor search and route-mile projection in PostGIS | planned |
+| [0006](0006-next-cheaper-station-refuelling.md) | "Next cheaper station" refuelling algorithm with partial fills | accepted |
+| 0007 | Service layer, ports and adapters | planned |
