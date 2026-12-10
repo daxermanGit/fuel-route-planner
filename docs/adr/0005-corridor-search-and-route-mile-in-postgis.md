@@ -33,7 +33,7 @@ Chosen option: "one PostGIS query with EPSG:5070 line locating", because it give
 corridor distances and sub-2-mile positions in a single, fast query
 (`fuel_planner/stations/selectors.py`, `stations_near_route`):
 
-1. The route is simplified once per request (core.geo.simplify_route): built from WKB, thinned in
+1. The route is simplified once per request (`core.geo.simplify_route`): built from WKB, thinned in
    degrees with half the tolerance, projected to EPSG:5070 and simplified with a 100 m tolerance
    (maximum deviation ~150 m). The same simplified line is returned to clients for drawing.
 2. `location__dwithin=(route, D(mi=10))` on the `geography` column keeps stations within
