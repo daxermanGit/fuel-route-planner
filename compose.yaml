@@ -1,0 +1,41 @@
+services:
+  db:
+    # Django 6.1 documents PostGIS 3.2-3.6 (see docs/adr/0002).
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: fuel
+      POSTGRES_USER: fuel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fuel}
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql (not .../data).
+      - pgdata:/var/lib/postgresql
+    # No published port: only the web container talks to the database, which avoids
+    # clashing with a PostgreSQL already running on the host.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  web:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
+      DATABASE_URL: postgis://fuel:${POSTGRES_PASSWORD:-fuel}@db:5432/fuel
+    volumes:
+      - type: bind
+        source: .
+        target: /app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+
+volumes:
+  pgdata:

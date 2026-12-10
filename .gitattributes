@@ -1,0 +1,5 @@
+# Normalise line endings so shell scripts and Python files work inside Linux containers
+* text=auto eol=lf
+*.csv text eol=lf
+*.png binary
+*.zip binary

@@ -1,0 +1,10 @@
+# Architecture Decision Records
+
+Decisions are recorded with the [MADR](https://adr.github.io/madr/) minimal template. Records are
+numbered sequentially and never rewritten: a changed decision gets a new record that supersedes the
+old one.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-django-6-1-and-drf.md) | Django 6.1 and Django REST Framework on Python 3.14 | accepted |
+| [0002](0002-geodjango-postgis-in-docker.md) | GeoDjango with PostGIS, run in Docker Compose | accepted |

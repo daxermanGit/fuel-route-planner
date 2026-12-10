@@ -1,0 +1,5 @@
+Django==6.1.4
+djangorestframework==3.18.3
+django-environ==0.14.0
+psycopg[binary]==3.3.10
+httpx==0.29.0
