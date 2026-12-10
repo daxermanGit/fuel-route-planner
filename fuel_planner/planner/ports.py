@@ -61,3 +61,7 @@ class RoutingUnavailableError(RoutingError):
 
 class RoutingConfigurationError(RoutingError):
     """The provider rejected our credentials or the API key is missing."""
+
+
+class RoutingClient(RouteProvider, Geocoder, Protocol):
+    """A provider offering both routing and geocoding (such as openrouteservice)."""

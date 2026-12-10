@@ -112,18 +112,69 @@ def test_repeated_trip_is_served_from_the_route_cache(api, routing, stations):
     assert len(routing.router.calls) == 1
 
 
-def test_stored_plan_and_map_are_served_without_recomputing(api, routing, stations):
+def test_stored_plan_is_returned_without_recomputing(api, routing, stations):
     created = plan(api).json()
 
     detail = api.get(reverse("planner:api-plan-detail", args=[created["id"]]))
-    page = api.get(created["map_url"])
 
     assert detail.status_code == 200
     assert detail.json() == created
+    assert len(routing.router.calls) == 1
+
+
+def test_map_page_renders_the_stored_plan_with_attribution(api, routing, stations):
+    created = plan(api).json()
+
+    page = api.get(created["map_url"])
+
     assert page.status_code == 200
     assert b"Station 2" in page.content
+    assert b"OpenStreetMap" in page.content
     assert b"openrouteservice" in page.content
     assert len(routing.router.calls) == 1
+
+
+# A cheap station right after the start saves only cents: the default $5 rule drops it.
+@pytest.fixture
+def cents_saving_station():
+    make_station(10, 30.3, 2.49)  # ~mile 21, one cent cheaper than station 2
+    make_station(2, 36.0, 2.50)
+
+
+def test_default_minimum_saving_drops_a_stop_that_saves_cents(api, routing, cents_saving_station):
+    body = plan(api).json()
+
+    assert [stop["station_id"] for stop in body["fuel_stops"]] == [2]
+    assert body["summary"]["total_fuel_cost"] > body["summary"]["minimum_possible_fuel_cost"]
+    assert body["assumptions"]["min_saving_per_stop"] == 5.0
+
+
+def test_zero_minimum_saving_returns_the_exact_minimum(api, routing, cents_saving_station):
+    body = plan(api, min_saving_per_stop=0).json()
+
+    assert [stop["station_id"] for stop in body["fuel_stops"]] == [10, 2]
+    assert body["summary"]["total_fuel_cost"] == body["summary"]["minimum_possible_fuel_cost"]
+
+
+@pytest.mark.parametrize("value", [-1, 1001, "abc"])
+def test_invalid_minimum_saving_returns_400(api, routing, value):
+    response = plan(api, min_saving_per_stop=value)
+
+    assert response.status_code == 400
+    assert "min_saving_per_stop" in response.json()["error"]["details"]
+
+
+def test_unexpected_errors_keep_the_json_error_shape(api, routing, monkeypatch):
+    def explode(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(views, "plan_trip", explode)
+    api.raise_request_exception = False
+
+    response = plan(api)
+
+    assert response.status_code == 500
+    assert response.json() == {"error": {"code": "internal_error", "message": "Internal error."}}
 
 
 def test_starting_with_an_empty_tank_buys_fuel_at_the_first_station(api, routing, stations):
@@ -169,6 +220,7 @@ def test_invalid_input_returns_400_with_field_details(api, routing, payload, fie
     ("payload", "code"),
     [
         ({"finish": "Southville, TX"}, "same_location"),
+        ({"start": "30.0, -97.0", "finish": "30.000001, -97.0"}, "same_location"),
         ({"finish": "Anchorage, AK"}, "outside_service_area"),
         ({"finish": "Atlantis, TX"}, "location_not_found"),
     ],

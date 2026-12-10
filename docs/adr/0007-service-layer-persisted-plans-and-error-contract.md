@@ -39,6 +39,7 @@ an external API.
 | Situation | HTTP | `code` |
 |---|---|---|
 | Invalid body (missing field, fuel outside 0-50 gal) | 400 | `invalid_request` |
+| Unexpected server error | 500 | `internal_error` |
 | Place not found / outside the contiguous US / same start and finish | 400 | `location_not_found` / `outside_service_area` / `same_location` |
 | No road route, or a stretch longer than 500 mi without stations | 422 | `route_not_found` / `no_reachable_station` |
 | Provider quota exhausted or API key rejected | 503 | `routing_quota_exceeded` / `routing_not_configured` |
@@ -57,5 +58,8 @@ an external API.
   returned.
 * Bad, because stored plans are snapshots: if station data changes, old plans are not updated, and
   the table grows without a retention policy (acceptable for the assessment).
+* Bad, because the stored JSON is the v1 response format: changing the API means migrating stored
+  rows or keeping a presenter per version. `meta` (calls, timings) describes the creating request,
+  also when the plan is read again.
 * Bad, because the API is unauthenticated and has no rate limiting; a public deployment would need
   both to protect the routing quota.

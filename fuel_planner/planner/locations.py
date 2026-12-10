@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+from fuel_planner.core.geo import COORDINATE_DECIMALS
 from fuel_planner.stations.normalization import CANADIAN_REGION_CODES, normalize_state
 from fuel_planner.stations.selectors import find_place
 
@@ -57,6 +58,10 @@ class LocationNotFoundError(LocationError):
 
 class LocationOutsideServiceAreaError(LocationError):
     """The location is not in the contiguous United States."""
+
+
+class SameLocationError(LocationError):
+    """Start and finish resolve to the same point."""
 
 
 def resolve_location(text: str, geocoder: Geocoder) -> ResolvedLocation:
@@ -120,3 +125,16 @@ def _inside_contiguous_us(coordinate: Coordinate) -> bool:
     south, north = _CONTIGUOUS_US_LATITUDE
     west, east = _CONTIGUOUS_US_LONGITUDE
     return south <= coordinate.latitude <= north and west <= coordinate.longitude <= east
+
+
+def ensure_different_places(start: ResolvedLocation, finish: ResolvedLocation) -> None:
+    """Raise SameLocationError when both ends are within ~1 m of each other."""
+    if _rounded(start.coordinate) == _rounded(finish.coordinate):
+        raise SameLocationError("Start and finish are the same place.")
+
+
+def _rounded(coordinate: Coordinate) -> tuple[float, float]:
+    return (
+        round(coordinate.latitude, COORDINATE_DECIMALS),
+        round(coordinate.longitude, COORDINATE_DECIMALS),
+    )

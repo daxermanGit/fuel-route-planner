@@ -1,20 +1,15 @@
-"""Small GEOS helpers for presenting routes."""
+"""Route geometry for display."""
 
 from collections.abc import Sequence
 
-from django.contrib.gis.geos import LineString
-
-from fuel_planner.stations.selectors import CONUS_ALBERS_SRID, WGS84_SRID
-
-COORDINATE_DECIMALS = 5  # ~1 m
+from fuel_planner.core.geo import COORDINATE_DECIMALS, simplified_route
 
 
-def simplified_coordinates(
+def display_coordinates(
     coordinates: Sequence[tuple[float, float]], tolerance_meters: float
 ) -> list[list[float]]:
     """Return a lighter copy of a (lon, lat) polyline for display, rounded to ~1 m."""
-    line = LineString(coordinates, srid=WGS84_SRID).transform(CONUS_ALBERS_SRID, clone=True)
-    simplified = line.simplify(tolerance_meters).transform(WGS84_SRID, clone=True)
+    _, simplified = simplified_route(coordinates, tolerance_meters)
     return [
         [round(longitude, COORDINATE_DECIMALS), round(latitude, COORDINATE_DECIMALS)]
         for longitude, latitude in simplified.coords

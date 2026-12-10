@@ -11,14 +11,17 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from fuel_planner.planner.domain.refuelling import NoReachableStationError
-from fuel_planner.planner.locations import LocationNotFoundError, LocationOutsideServiceAreaError
+from fuel_planner.planner.locations import (
+    LocationNotFoundError,
+    LocationOutsideServiceAreaError,
+    SameLocationError,
+)
 from fuel_planner.planner.ports import (
     RouteNotFoundError,
     RoutingConfigurationError,
     RoutingQuotaExceededError,
     RoutingUnavailableError,
 )
-from fuel_planner.planner.services import SameLocationError
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +48,8 @@ def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | Non
 
     response = drf_exception_handler(exc, context)
     if response is None:
-        return None  # unexpected error: let Django return a 500 and log it
+        logger.exception("Unexpected error while handling %s", context.get("request"))
+        return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "internal_error", "Internal error.")
     if response.status_code == status.HTTP_400_BAD_REQUEST:
         return _error(response.status_code, "invalid_request", "Invalid request.", response.data)
     # DRF converts Http404/PermissionDenied first; its ErrorDetail carries the code.

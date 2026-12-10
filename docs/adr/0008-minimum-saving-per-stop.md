@@ -16,16 +16,17 @@ The assignment says "optimal mostly means cost effective", which leaves room for
 ## Considered Options
 
 * Keep the exact minimum only.
-* Exact optimisation of "cost + fixed cost per stop": possible with a dynamic programme over
-  stations and arrival fuel states (Khuller et al. 2011), but roughly O(n^2-n^3) in pure Python
-  for ~400 corridor stations, so too slow per request without more engineering.
+* Exact optimisation of "cost + fixed cost per stop": feasible with a dynamic programme over
+  stations and arrival fuel states (Khuller et al. 2011; each stop either fills up or buys just
+  enough to reach a later stop, so about O(n k^2) with k stations within range), but not built
+  and tested within the one-day budget.
 * Start from the exact minimum and remove low-value stops with a local search, bounded by a
   configurable minimum saving per stop.
 
 ## Decision Outcome
 
 Chosen option: "bounded local search", because it keeps the exact minimum as the reference and
-gives a clear, testable guarantee: each removed stop increases the total by at most
+gives a clear, testable guarantee: each removed stop increases the total by less than
 `min_saving_per_stop` dollars (default **$5**, `FUEL_PLANNER["MIN_SAVING_PER_STOP_DOLLARS"]`).
 Each round tries removing one stop (also excluding the unused stations between its neighbours, so
 the re-plan does not simply pick the station next door), keeps the removal with the smallest

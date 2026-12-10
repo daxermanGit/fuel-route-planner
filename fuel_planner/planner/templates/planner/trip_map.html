@@ -62,13 +62,14 @@
 
   const route = L.geoJSON(result.route.geometry, { style: { color: "#2563eb", weight: 5 } }).addTo(map);
 
+  // Labels and station names come from external data: escape before inserting as HTML.
+  const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const endpoint = (location, title) =>
     L.marker([location.latitude, location.longitude], { title })
-      .bindPopup(`<strong>${title}</strong><br>${location.label}`).addTo(map);
+      .bindPopup(`<strong>${title}</strong><br>${escape(location.label)}`).addTo(map);
   endpoint(result.start, "Start");
   endpoint(result.finish, "Finish");
 
-  const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   for (const stop of result.fuel_stops) {
     const icon = L.divIcon({ className: "", html: `<div class="stop-icon">${stop.sequence}</div>`, iconSize: [26, 26] });
     L.marker([stop.latitude, stop.longitude], { icon, title: stop.name })

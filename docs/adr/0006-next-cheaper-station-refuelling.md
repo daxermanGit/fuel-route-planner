@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (amended by ADR 0008)
 date: 2026-12-10
 ---
 
@@ -35,7 +35,9 @@ holds for any starting level. Code: `fuel_planner/planner/domain/refuelling.py`,
 
 Stations closer than 1 route mile are merged into one stop (cheapest price, position of the
 first) so that the plan does not include stops a few hundred yards apart to save fractions of a
-cent; the plan is optimal for the merged set.
+cent; the plan is optimal for the merged set. If the shifted positions make a stretch longer
+than the range, the plan is recomputed without merging. ADR 0008 adds an optional rule that
+drops stops saving less than a configurable amount (default $5).
 
 Departure assumption: the truck starts with a full tank by default (`starting_fuel_gallons` is
 configurable from 0 to 50). `total_cost` is the money spent during the trip.

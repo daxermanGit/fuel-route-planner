@@ -152,8 +152,17 @@ def plan_refuelling(
     if not math.isfinite(min_saving_per_stop) or min_saving_per_stop < 0:
         raise ValueError("min_saving_per_stop must be a finite, non-negative amount.")
 
+    stations = list(stations)
     stops = _usable_stops(stations, trip_miles, merge_within_miles)
-    cheapest = _cheapest_plan(stops, trip_miles, vehicle, starting_fuel)
+    try:
+        cheapest = _cheapest_plan(stops, trip_miles, vehicle, starting_fuel)
+    except NoReachableStationError:
+        if merge_within_miles == 0:
+            raise
+        # Merging shifts positions by up to `merge_within_miles`, which can break a stretch
+        # that is just within range; plan on the unmerged stations instead.
+        stops = _usable_stops(stations, trip_miles, merge_within_miles=0.0)
+        cheapest = _cheapest_plan(stops, trip_miles, vehicle, starting_fuel)
     if min_saving_per_stop == 0:
         return cheapest
     return _drop_low_value_stops(cheapest, stops, min_saving_per_stop)
@@ -186,7 +195,7 @@ def _cheapest_plan(
 def _drop_low_value_stops(
     cheapest: RefuellingPlan, stops: Sequence[StationOnRoute], min_saving_per_stop: float
 ) -> RefuellingPlan:
-    """Remove stops one at a time while each removal costs at most `min_saving_per_stop`.
+    """Remove stops one at a time while each removal costs less than `min_saving_per_stop`.
 
     Removing a stop also excludes the unused stations between its neighbouring stops, otherwise
     the re-plan would often just pick the station next door. Each round keeps the removal with the
@@ -211,7 +220,7 @@ def _drop_low_value_stops(
             if stops_saved <= 0:
                 continue
             extra_cost_per_stop = (trial.total_cost - current.total_cost) / stops_saved
-            if extra_cost_per_stop <= min_saving_per_stop and (
+            if extra_cost_per_stop < min_saving_per_stop and (
                 best is None or extra_cost_per_stop < best[0]
             ):
                 best = (extra_cost_per_stop, trial, trial_excluded)
@@ -247,9 +256,9 @@ def _usable_stops(
     """Stations before the destination in route order, nearby ones merged.
 
     A merged group keeps the identity and price of its cheapest station and the route mile of its
-    first one, so merging never makes a feasible trip infeasible (the position shifts by at most
-    `merge_within_miles`). Stations within that distance of the start count as being at the
-    start, so a truck leaving with an empty tank can refuel there.
+    first one (positions shift by at most `merge_within_miles`; `plan_refuelling` falls back to
+    unmerged stations if that shift makes the trip impossible). Stations within that distance of
+    the start count as being at the start, so a truck leaving with an empty tank can refuel there.
     """
     ordered = sorted(
         (

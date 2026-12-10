@@ -1,1 +1,1 @@
-"""Framework-free helpers shared by the apps."""
+"""Helpers shared by the apps: unit conversions (pure Python) and GEOS geometry utilities."""

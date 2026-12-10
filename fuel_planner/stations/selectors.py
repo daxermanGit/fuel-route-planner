@@ -5,19 +5,14 @@ from dataclasses import dataclass
 
 from django.contrib.gis.db.models import GeometryField
 from django.contrib.gis.db.models.functions import Distance, LineLocatePoint, Transform
-from django.contrib.gis.geos import LineString
 from django.contrib.gis.measure import D
 from django.db.models.functions import Cast
+
+from fuel_planner.core.geo import CONUS_ALBERS_SRID, WGS84_SRID, simplified_route
 
 from .models import FuelStation, Place
 from .normalization import city_key_candidates
 
-# NAD83 / Conus Albers (metres). Its linear scale error stays around 1% or less across the
-# contiguous US, which is accurate enough for positions along the route (measured: positions
-# within 1.3 miles of a geodesic computation on Dallas-Chicago, see ADR 0005) and much faster
-# than geography-based line locating.
-CONUS_ALBERS_SRID = 5070
-WGS84_SRID = 4326
 # Simplifying the route before the query keeps the SQL small; 100 m of deviation is negligible
 # next to the corridor width and to the city-level station positions.
 ROUTE_SIMPLIFY_TOLERANCE_METERS = 100
@@ -50,11 +45,9 @@ def stations_near_route(
     `geography` column (`ST_DWithin`, metres on the spheroid, GiST index); the position along the
     route uses `ST_LineLocatePoint` on the route projected to EPSG:5070.
     """
-    route_projected = LineString(route_coordinates, srid=WGS84_SRID).transform(
-        CONUS_ALBERS_SRID, clone=True
+    route_projected, route_geographic = simplified_route(
+        route_coordinates, ROUTE_SIMPLIFY_TOLERANCE_METERS
     )
-    route_projected = route_projected.simplify(ROUTE_SIMPLIFY_TOLERANCE_METERS)
-    route_geographic = route_projected.transform(WGS84_SRID, clone=True)
     location_projected = Transform(
         Cast("location", output_field=GeometryField(srid=WGS84_SRID)), CONUS_ALBERS_SRID
     )

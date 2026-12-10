@@ -7,13 +7,14 @@ from typing import TypedDict
 from django.core.cache import cache
 from django.db import DatabaseError
 
+from fuel_planner.core.geo import COORDINATE_DECIMALS
+
 from .domain.geo import Coordinate, Route
 from .ports import RouteProvider
 
 logger = logging.getLogger(__name__)
 
 _CACHE_VERSION = "v1"
-_COORDINATE_DECIMALS = 5  # ~1 m; coordinates closer than that share a cache entry
 
 
 class _CachedRoute(TypedDict):
@@ -56,8 +57,8 @@ def get_route(
 
 def _cache_key(start: Coordinate, finish: Coordinate) -> str:
     def point(coordinate: Coordinate) -> str:
-        latitude = round(coordinate.latitude, _COORDINATE_DECIMALS)
-        longitude = round(coordinate.longitude, _COORDINATE_DECIMALS)
+        latitude = round(coordinate.latitude, COORDINATE_DECIMALS)
+        longitude = round(coordinate.longitude, COORDINATE_DECIMALS)
         return f"{latitude},{longitude}"
 
     return f"route:{_CACHE_VERSION}:hgv:{point(start)}:{point(finish)}"

@@ -334,3 +334,26 @@ def test_station_next_to_the_start_counts_as_the_start_when_merging():
     )
 
     assert purchases_of(plan) == [(1, 30)]
+
+
+def test_merging_falls_back_when_the_shifted_position_breaks_a_stretch():
+    # B (cheapest of the A/B group) is at 100.8, but the merged stop sits at A's mile 100: from
+    # there the truck could not reach C at 600.5. The plan must still succeed.
+    stations = [station(1, 100, 4.0), station(2, 100.8, 3.0), station(3, 600.5, 3.5)]
+
+    plan = plan_refuelling(stations, trip_miles=700, vehicle=TRUCK, merge_within_miles=1.0)
+
+    assert_plan_is_drivable(plan)
+    assert [p.station.station_id for p in plan.purchases][-1] == 3
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_merging_never_makes_a_feasible_trip_fail(seed):
+    stations, trip_miles, tank_miles, starting_fuel = _random_instance(seed)
+    if math.isinf(_exact_minimum_cost(stations, trip_miles, tank_miles, starting_fuel)):
+        return
+    vehicle = Vehicle(range_miles=tank_miles, miles_per_gallon=1)
+
+    plan = plan_refuelling(stations, trip_miles, vehicle, starting_fuel, merge_within_miles=1.0)
+
+    assert_plan_is_drivable(plan)
